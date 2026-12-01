@@ -1,0 +1,6 @@
+# data is too big for github, run notebooks/01_data_processing.ipynb to download it
+data/raw/
+data/processed/
+
+.ipynb_checkpoints/
+__pycache__/
