@@ -1,0 +1,13 @@
+protocol,fold,train_beats,validation_beats,shared_records,wave_overlap,context_overlap
+Random by beat,1,38226,12743,22,3525,12743
+Random by beat,2,38227,12742,22,3551,12742
+Random by beat,3,38227,12742,22,3482,12742
+Random by beat,4,38227,12742,22,3498,12742
+Grouped by record,1,39005,11964,0,0,0
+Grouped by record,2,37476,13493,0,0,0
+Grouped by record,3,37335,13634,0,0,0
+Grouped by record,4,39091,11878,0,0,0
+Blocked + purged,1,37731,12754,22,0,0
+Blocked + purged,2,37256,12745,22,0,0
+Blocked + purged,3,37264,12737,22,0,0
+Blocked + purged,4,37752,12733,22,0,0

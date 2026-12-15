@@ -1,0 +1,4 @@
+partition,records,patients,beats,N,S,V,F
+DS1,22,22,50969,45824,943,3788,414
+DS2 published,22,22,49661,44218,1836,3219,388
+DS2 minus 202 (proposed),21,21,47527,42159,1781,3200,387
