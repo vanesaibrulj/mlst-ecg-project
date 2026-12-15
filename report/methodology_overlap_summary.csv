@@ -1,0 +1,4 @@
+protocol,validation_beats,wave_overlap,context_overlap,wave_overlap_rate,context_overlap_rate
+Random by beat,50969,14056,50969,0.27577547136494734,1.0
+Grouped by record,50969,0,0,0.0,0.0
+Blocked + purged,50969,0,0,0.0,0.0
