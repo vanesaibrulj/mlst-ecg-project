@@ -1,0 +1,9 @@
+protocol,class,total,found,missed,recall
+Grouped by record,N,45824,43117,2707,0.9409261522346368
+Grouped by record,S,943,245,698,0.2598091198303287
+Grouped by record,V,3788,3221,567,0.8503167898627244
+Grouped by record,F,414,0,414,0.0
+Random by beat,N,45824,45359,465,0.9898524790502793
+Random by beat,S,943,850,93,0.9013785790031813
+Random by beat,V,3788,3691,97,0.9743928194297783
+Random by beat,F,414,331,83,0.7995169082125604
