@@ -1,11 +1,22 @@
 """Check the alignment guards and every label in the generated comparison."""
 
+import hashlib
 import json
 import unittest
 
 import pandas as pd
 
 from build_comparison import HERE, MODELS, check_alignment
+from context_evaluation import ORIGINAL
+from train_context import FILES
+
+
+def read_viewer(path):
+    page = path.read_text(encoding="utf-8")
+    if "/* VIEWER_" in page:
+        raise ValueError(f"Unfilled template in {path.name}")
+    block = page.split('<script id="data" type="application/json">', 1)[1].split("</script>", 1)[0]
+    return json.loads(block)
 
 
 class ComparisonTests(unittest.TestCase):
@@ -22,14 +33,42 @@ class ComparisonTests(unittest.TestCase):
                 broken.loc[0, key] = value
                 check_alignment(rows, broken)
 
+    def test_published_model_versions(self):
+        """Both viewers and the two result tables must describe the same five models."""
+        root = HERE.parent
+        explorer = json.loads((root / "report" / "context_model_ids.json").read_text())
+        comparison = json.loads((HERE / "model_ids.json").read_text())
+        shared = set(ORIGINAL.values()) | set(FILES.values())
+        self.assertEqual(set(explorer), shared)
+        for name in shared:
+            with self.subTest(model=name):
+                data = (root / "models" / name).read_bytes()
+                actual = hashlib.sha256(data).hexdigest()[:12]
+                self.assertEqual(actual, explorer[name])
+                self.assertEqual(actual, comparison[name])
+                if name in ORIGINAL.values():
+                    self.assertEqual(data, (HERE / "first_stage" / name).read_bytes())
+
+    def test_explorer_predictions(self):
+        path = HERE.parent / "demo" / "ECG_Viewer.html"
+        if not path.is_file():
+            self.skipTest("Build the default Explorer to check its predictions.")
+        payload = read_viewer(path)
+        saved = pd.read_csv(HERE / "beat_predictions.csv", dtype={"record": str})
+        self.assertEqual(set(payload["records"]), set(saved.record))
+        for rid, beats in saved.groupby("record"):
+            record = payload["records"][rid]
+            self.assertEqual(record["truth"], "".join(beats.reference))
+            for name in (key for key in MODELS if not key.endswith("_keep")):
+                with self.subTest(record=rid, model=name):
+                    self.assertTrue(record["pred"][name] == "".join(beats[name]),
+                                    "Explorer and the saved comparison disagree.")
+
     def test_viewer_data(self):
         path = HERE / "ECG_Comparison.html"
         if not path.is_file():
             self.skipTest("Run build_comparison.py for the offline viewer test.")
-        page = path.read_text(encoding="utf-8")
-        self.assertNotIn("/* VIEWER_", page)
-        block = page.split('<script id="data" type="application/json">', 1)[1].split("</script>", 1)[0]
-        payload = json.loads(block)
+        payload = read_viewer(path)
         saved = pd.read_csv(HERE / "beat_predictions.csv", dtype={"record": str})
         self.assertEqual(set(payload["records"]), set(saved.record))
         self.assertEqual(payload["modelIds"], json.loads((HERE / "model_ids.json").read_text()))

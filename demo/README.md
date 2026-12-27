@@ -34,4 +34,10 @@ The original models use [43 features](../notebooks/random_forest_features.py). T
 
 ## Tests
 
-Run `python -m unittest discover -s demo` from the repository root to check signal encoding, beat alignment and the offline HTML bundle with synthetic inputs. Run `python -m unittest discover -s notebooks -p test_context.py` to check recording isolation and the saved validation folds.
+Run the following commands from the repository root after building both viewers. The tests check signal encoding, beat alignment, window bounds, validation folds and model fingerprints. They also compare the predictions for each beat across both viewers.
+
+```bash
+python -m unittest discover -s demo
+python -m unittest discover -s notebooks
+python -m unittest discover -s s_preserving
+```

@@ -48,7 +48,7 @@ The table above uses 21 DS2 recordings with record 202 excluded because the same
 
 ## Reproduce the experiment
 
-The [first_stage](first_stage) folder contains the exact original classifiers used by the offline viewer. A check with the older model files in the Git checkout changed 1,226 original XGBoost predictions and 3 original SVM predictions. Random Forest agreed throughout. The experiment therefore uses the bundled originals, the project's two context models and its own second-stage SVM. It leaves the team’s files in place.
+The [first_stage](first_stage) folder freezes the original classifiers for this experiment. The default Explorer uses matching copies in [models](../models). Both viewers share the two context models. The comparison also uses its own second-stage SVM. The tests compare the saved model fingerprints and check every shared prediction when both viewers have been built.
 
 With the data and [project environment](../README.md#run-locally) ready, run the following commands from the MLST-ECG folder. Skip the first command to use the saved second-stage SVM.
 

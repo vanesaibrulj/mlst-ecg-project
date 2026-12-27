@@ -177,8 +177,8 @@ We trained two versions:
 | model | accuracy | macro F1 | sens S | sens V | sens F | prec S | prec V |
 |---|---|---|---|---|---|---|---|
 | Dummy (always N) | 0.890 | 0.236 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
-| LogReg | 0.924 | 0.497 | 0.026 | 0.651 | 0.245 | 0.094 | 0.849 |
-| LogReg balanced | 0.682 | 0.397 | 0.273 | 0.675 | 0.670 | 0.223 | 0.371 |
+| LogReg | 0.924 | 0.497 | 0.027 | 0.649 | 0.242 | 0.095 | 0.852 |
+| LogReg balanced | 0.682 | 0.397 | 0.273 | 0.675 | 0.670 | 0.224 | 0.371 |
 
 - Without class weights V beats are found quite well, but S beats almost never: more than 90% of them are predicted as N.
 - With `class_weight="balanced"` a mistake on a rare class costs more, so the model finds more S and F beats. But now around 30% of the N beats are predicted wrong, most of them as F. Because there are so many N beats, the precision of the other classes drops and the macro F1 goes down. The class weights move the errors, they don't remove them.

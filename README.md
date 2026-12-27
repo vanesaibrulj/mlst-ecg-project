@@ -42,7 +42,7 @@ See the [viewer guide](demo/README.md) for a short presentation walkthrough, mod
 
 The [model comparison](report/context_comparison.md) evaluates both versions on the same 47,527 beats. The updated models use each recording's timing and waveform patterns. Random Forest macro F1 rose from 0.538 to 0.614 and XGBoost rose from 0.516 to 0.601. **Both updates missed more S beats.** The viewer opens on the updated forest and retains the original predictions for comparison.
 
-The original notebooks still use their original model files. With the data from notebook **01** and the original models available, these commands retrain the two updated models on DS1 and refresh the test tables and viewer.
+The original models in `models/` and the frozen copies in `s_preserving/first_stage/` come from the same runs of notebooks **03**, **06** and **07** with the pinned dependencies. With the data from notebook **01** and the original models available, these commands retrain the two updated models on DS1 and refresh the test tables and viewer.
 
 ```bash
 python notebooks/train_context.py
@@ -71,7 +71,7 @@ python s_preserving/build_comparison.py
 | [06 · SVM](notebooks/06_svm.ipynb) | Compares linear and RBF settings on DS1 and saves the selected SVM. |
 | [07 · XGBoost](notebooks/07_xgboost.ipynb) | Compares depth, tree count and class weights on DS1 and saves the model and metadata. |
 | [08 · Methodology audit](notebooks/08_methodology_audit.ipynb) | Checks patient overlap, class counts, shared signal context and a third split using time blocks. |
-| [09 · ECG visualisation](notebooks/09_ecg_visualization.ipynb) | Displays annotated beats and XGBoost predictions, highlights mistakes and lets you inspect individual windows. |
+| [09 · ECG visualisation](notebooks/09_ecg_visualization.ipynb) | Shows all 44 recordings with reference labels and XGBoost predictions for the same 21 test records as notebook 05. Both plots stop at the last available sample. |
 
 ## Reading the results
 
