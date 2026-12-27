@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<title>ECG Explorer · MLST</title>
+<style>/* VIEWER_STYLES */</style>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <div class="brand"><span class="logo" data-icon="pulse"></span>ECG Explorer</div>
+    <nav aria-label="Views">
+      <button id="viewerTab" class="active" aria-pressed="true"><i data-icon="wave"></i>Waveform</button>
+      <button id="statsTab" aria-pressed="false"><i data-icon="chart"></i>Performance</button>
+    </nav>
+    <div class="tools"><button id="helpBtn"><i data-icon="help"></i>Guide</button><span class="divider"></span><span class="project">MLST <b>16</b></span></div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="workspace">
+    <div>
+      <h1><label class="recordSelect"><span id="recTitle">Record 200</span><i data-icon="down"></i>
+        <select id="record" aria-label="Choose ECG record"></select></label></h1>
+      <p class="meta" id="recordMeta"></p>
+    </div>
+    <div class="filters">
+      <label class="picker" id="scopeWrap" hidden><i data-icon="stack"></i><span id="scopeLabel">All 21 records</span><i data-icon="down"></i>
+        <select id="scope" aria-label="Evaluation set"><option value="all">All 21 records</option><option value="one">Current record</option></select>
+      </label>
+      <label class="picker"><i data-icon="model"></i><span id="modelLabel"></span><i data-icon="down"></i>
+        <select id="model" aria-label="Prediction model"></select>
+      </label>
+      <button id="exportBtn" class="primary"><i data-icon="download"></i>Export CSV</button>
+    </div>
+  </div>
+  <section id="viewer" aria-label="Waveform viewer">
+    <article class="panel wavePanel">
+      <div class="waveTop">
+        <div class="waveHeading"><h2>ECG waveform</h2><span class="lead">MLII</span><span id="labelOrder" hidden>Prediction above reference</span></div>
+        <div class="waveModes">
+          <label class="picker quiet"><span id="labelMode">Predictions</span><i data-icon="down"></i>
+            <select id="labels" aria-label="Beat labels"><option value="pred">Predictions</option><option value="true">Reference</option><option value="both">Both labels</option></select>
+          </label>
+          <div class="segment" id="duration" role="group" aria-label="Visible time span">
+            <button data-sec="5" aria-pressed="false">5 s</button><button class="active" data-sec="10" aria-pressed="true">10 s</button><button data-sec="20" aria-pressed="false">20 s</button>
+          </div>
+          <button class="square" id="expand" data-icon="expand" title="Enlarge waveform" aria-label="Enlarge waveform"></button>
+        </div>
+      </div>
+      <div class="chartBox">
+        <canvas id="wave" tabindex="0" role="img" aria-label="MLII waveform. Select a beat with the arrow keys."></canvas>
+        <div id="hoverInfo" hidden></div>
+      </div>
+      <div class="legend" id="legend">
+        <span><b class="N">N</b>Normal</span><span><b class="S">S</b>Supraventricular</span>
+        <span><b class="V">V</b>Ventricular</span><span><b class="F">F</b>Fusion</span>
+        <span class="issue"><i class="errorDot"></i>Mismatch</span>
+        <span id="windowInfo"></span>
+      </div>
+      <div class="transport">
+        <div class="player">
+          <button id="prevWindow" class="iconButton" data-icon="back" title="Previous window" aria-label="Previous window"></button>
+          <button id="play" data-icon="play" aria-label="Play" title="Play or pause (Space)"></button>
+          <button id="nextWindow" class="iconButton" data-icon="next" title="Next window" aria-label="Next window"></button>
+        </div>
+        <div class="clock"><strong id="current">05:00</strong><span>/</span><span id="total">30:05</span></div>
+        <div class="overview" title="Seek through the recording">
+          <canvas id="strip" aria-hidden="true"></canvas>
+          <div id="cursor"></div>
+          <input id="seek" aria-label="Seek across the recording" type="range" min="0" step="1" value="0">
+        </div>
+        <label class="speed"><span id="rateLabel">1×</span><i data-icon="down"></i>
+          <select id="rate" aria-label="Playback speed"><option value="0.5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+        </label>
+        <button id="nextError" class="errorButton" title="Go to the next incorrect prediction (E)"><i data-icon="skip"></i>Next error</button>
+      </div>
+    </article>
+
+    <div class="bottom">
+      <article class="panel inspect">
+        <div class="panelTitle"><h2>Beat inspector</h2>
+          <div class="beatNav"><button id="previous" aria-label="Previous beat" title="Previous beat (←)" data-icon="left"></button>
+            <strong id="beatNumber"></strong><button id="next" aria-label="Next beat" title="Next beat (→)" data-icon="right"></button></div>
+        </div>
+        <div class="detail">
+          <div class="inset"><canvas id="single" role="img" aria-label="Selected 234-sample beat"></canvas>
+            <span id="stamp"></span></div>
+          <div class="pair" id="pair" aria-live="polite"></div>
+        </div>
+        <div class="intervals"><span>RR before <strong id="before"></strong></span><span>RR after <strong id="after"></strong></span></div>
+        <p id="comparisonNote"></p>
+      </article>
+      <article class="panel models">
+        <div class="panelTitle"><h2>Model comparison</h2><span class="muted" id="compareHint">Selected beat</span></div>
+        <div class="tableWrap">
+          <table class="modelTable"><thead><tr><th>Model</th><th>Prediction</th><th>Result</th><th>Record accuracy</th></tr></thead><tbody id="compareBody"></tbody></table>
+        </div>
+      </article>
+    </div>
+  </section>
+  <section id="stats" hidden aria-label="Model performance">
+    <article class="panel" id="summary"></article>
+    <p id="changes" role="status" hidden></p>
+    <div class="bottom statsGrid">
+      <article class="panel">
+        <div class="panelTitle"><h2>Confusion matrix</h2><label><input type="checkbox" id="percent"> Row %</label></div>
+        <p class="caption">Rows show the reference. Columns show predictions.</p>
+        <div id="matrix"></div><p class="caption">Select any nonzero cell to inspect a matching example.</p>
+      </article>
+      <article class="panel">
+        <div class="panelTitle"><h2>Performance by class</h2></div>
+        <div class="tableWrap" id="classTable"></div>
+        <p class="caption">Recall (sensitivity) measures the fraction of reference beats in each class correctly identified. Specificity measures how often beats from other classes are correctly excluded. A dash indicates an undefined rate.</p>
+      </article>
+    </div>
+    <article class="panel">
+      <div class="panelTitle"><h2>Compare models</h2><span class="muted" id="evalHint"></span></div>
+      <div class="tableWrap" id="modelTable"></div>
+      <p class="caption">Macro F1 averages the four class scores, assigning zero if both support and predictions are absent. Scores describe this fixed, previously inspected test set.</p>
+    </article>
+  </section>
+  <p id="warning" hidden role="alert"></p>
+  <noscript>Open this file in a browser with JavaScript enabled to explore the ECGs.</noscript>
+</main>
+<footer class="wrap"><span><i data-icon="book"></i>Educational use only · Offline recordings</span>
+  <span>Data from <a href="https://physionet.org/content/mitdb/1.0.0/" target="_blank" rel="noopener noreferrer">MIT-BIH Arrhythmia Database</a></span>
+</footer>
+<dialog id="help" aria-labelledby="guideTitle">
+  <div class="panelTitle"><h2 id="guideTitle">Exploring the ECG</h2><button id="close" class="square" data-icon="close" aria-label="Close guide"></button></div>
+  <div class="guide">
+    <p>Choose a record and a classifier. Each letter above the trace labels one heartbeat. Dots replace letters when beats are close together. A red dot marks a mismatch. That means the selected model predicted a different class from the reference annotation. In <b>Both labels</b> mode the prediction appears above the reference.</p>
+    <p>Click a beat to inspect its waveform and the time between adjacent beats (RR). The mini waveform covers 250 ms before and 400 ms after the annotation. The overview beneath the chart lets you jump through the full recording.</p>
+    <div class="keys"><kbd>Space</kbd>Play or pause<kbd>← &nbsp; →</kbd>Previous or next beat<kbd>E</kbd>Next error</div>
+    <h3>Beat labels</h3>
+    <div id="definitions"></div>
+    <h3>Data and model scope</h3>
+    <p id="scopeNote"></p>
+    <p>The updated Random Forest and XGBoost models use 46 features that compare timing and waveform shape with other beats in the same recording. The original models and SVM use 43 features. All five use offline data, including the following beat interval. The viewer cannot detect new peaks or diagnose a condition.</p>
+    <p>Export CSV saves reference labels, all five predictions, beat timestamps and RR intervals. In the waveform view it exports the selected recording. In Performance it uses the chosen evaluation set.</p>
+    <details><summary>Model file fingerprints (SHA-256 prefixes)</summary><pre id="ids"></pre></details>
+  </div>
+</dialog>
+<script id="data" type="application/json">/* VIEWER_DATA */</script>
+<script>/* VIEWER_APP */</script>
+</body>
+</html>

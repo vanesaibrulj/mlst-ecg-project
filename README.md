@@ -21,10 +21,43 @@ The [requirements file](requirements.txt) lists the versions used for this run, 
 
 1. Open [01_data_processing.ipynb](notebooks/01_data_processing.ipynb) in JupyterLab and run all cells. The first run downloads the recordings from PhysioNet and creates `data/raw/` and `data/processed/beats.csv`. Git ignores both directories.
 2. For the Random Forest experiments, run **03** and **04**. They use the same [feature code](notebooks/random_forest_features.py) and can run independently after **01**.
-3. For the interactive ECG viewer, open **09** and run all cells. Use the record, start time and duration controls near the end. Both **05** and **09** load [the saved XGBoost model](models/xgboost_ds1.json). To train it again, run **07** before **05** and **09**.
+3. For the [standalone ECG viewer](#ecg-explorer), follow the steps below. For the notebook version, open **09** and run all cells. Use the record, start time and duration controls near the end. Both **05** and **09** load [the saved XGBoost model](models/xgboost_ds1.json). To train it again, run **07** before **05** and **09**.
 4. When working locally, skip the first cell of **06**, **07** and **08** if it imports `google.colab`. The next code cell finds the project directory. In Colab, change the Drive path in the setup cell to your copy of the project.
 
 Open the notebooks inside `notebooks/` and select the kernel from the environment above. Training notebooks write models to `models/`. Running the analysis again updates the corresponding CSV files and figures in `report/`.
+
+## ECG Explorer
+
+Open `demo/ECG_Viewer.html` in a browser if you already have the generated file. It works offline. Choose a recording, play the ECG, compare Random Forest, XGBoost and SVM predictions, or select a confusion matrix cell to inspect a beat.
+
+To build it after running notebook **01**, use the project environment and run this command from the repository root.
+
+```bash
+python demo/build_viewer.py --open
+```
+
+See the [viewer guide](demo/README.md) for a short presentation walkthrough, model versions and CSV export. The generated file embeds the test recordings and is excluded from Git.
+
+## Updated Random Forest and XGBoost
+
+The [model comparison](report/context_comparison.md) evaluates both versions on the same 47,527 beats. The updated models use each recording's timing and waveform patterns. Random Forest macro F1 rose from 0.538 to 0.614 and XGBoost rose from 0.516 to 0.601. **Both updates missed more S beats.** The viewer opens on the updated forest and retains the original predictions for comparison.
+
+The original notebooks still use their original model files. With the data from notebook **01** and the original models available, these commands retrain the two updated models on DS1 and refresh the test tables and viewer.
+
+```bash
+python notebooks/train_context.py
+python demo/build_viewer.py --report --open
+```
+
+## Two-stage comparison
+
+The [two-stage experiment](s_preserving/README.md) compares SVM, Random Forest and XGBoost while preserving each original model’s decisions about supraventricular beats. The [results table](s_preserving/comparison.csv) includes recall, precision and error counts. The comparison uses the saved original model versions described in the experiment so it can reproduce the published predictions across checkouts.
+
+After running notebook **01**, build the comparison from the saved predictions and open `s_preserving/ECG_Comparison.html` in a browser.
+
+```bash
+python s_preserving/build_comparison.py
+```
 
 ## Notebook guide
 
