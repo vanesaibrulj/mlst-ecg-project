@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 const { fs, records, classes, modelIds } = JSON.parse($("data").textContent);
 const ids = Object.keys(records);
 const models = {
+  rf_specialist: "Random Forest · S specialist",
   rf_context: "Random Forest · updated",
   xgb_context: "XGBoost · updated",
   rf: "Random Forest · original",
@@ -17,9 +18,16 @@ const fullLabels = {
   V: "Ventricular ectopic beat",
   F: "Fusion beat",
 };
-const colors = { N: "#00796f", S: "#aa6409", V: "#734dbe", F: "#ad3471" };
-const tints = { N: "#d8f3eb", S: "#ffedc4", V: "#ebe3ff", F: "#fbe1ef" };
+let colors, tints, plotColors;
 const symbols = {
+  system: "M3 4h18v13H3zM12 17v4M8 21h8",
+  light:
+    "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
+  dark: "M20.8 14.4A9 9 0 0 1 9.6 3.2 9 9 0 1 0 20.8 14.4Z",
+  find: "M20.5 20.5 16 16M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M7 11h2l1.4-3 1.5 5 1-2h1.5",
+  inspect: "M20 12h-3l-3 5-4-10-3 5H4M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20",
+  compare: "M4 5h16M4 12h16M4 19h16M9 3.5v3M15 10.5v3M8 17.5v3",
+  matrix: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   pulse: "M1 12h5l3-8 4.2 16 3-11 1.7 3H23",
   wave: "M2 12h3l3-8 5 16 3-11 2 3h4",
   chart: "M4 19V9m6 10V4m6 15v-6m5 6H2",
@@ -123,6 +131,39 @@ function score(recordIds, model) {
     macro: metrics.reduce((a, m) => a + m.f1, 0) / classes.length,
   };
 }
+// Summarise the selected model and evaluation set, including records with no S beats.
+function showSupraventricularCounts({ cm, metrics }) {
+  const i = classes.indexOf("S");
+  const hits = cm[i][i];
+  const missed = metrics[i].count - hits;
+  const falseCalls = cm.reduce((sum, row) => sum + row[i], 0) - hits;
+  $("sResults").innerHTML = `<strong>Supraventricular (S)</strong>
+    <span><b>${fmt(hits)}</b> detected</span>
+    <span><b>${fmt(missed)}</b> missed</span>
+    <span><b>${fmt(falseCalls)}</b> false ${falseCalls === 1 ? "alarm" : "alarms"}</span>`;
+}
+
+// Show how much the largest source of S beats affects pooled recall.
+function specialistComparison(set, base, name) {
+  const before = set[base],
+    now = set.rf_specialist;
+  const s = classes.indexOf("S");
+  const note = $("changes");
+  note.hidden = false;
+  note.innerHTML = `<strong>S specialist vs ${name}</strong> · S precision ${pct(before.metrics[s].precision)} → ${pct(now.metrics[s].precision)} · S recall ${pct(before.metrics[s].recall)} → ${pct(now.metrics[s].recall)} · Errors ${fmt(before.n - before.correct)} → ${fmt(now.n - now.correct)}`;
+  if (set !== totalScores) return;
+  const [id, count] = ids
+    .map((id) => [id, records[id].truth.split("S").length - 1])
+    .sort((a, b) => b[1] - a[1])[0];
+  const remaining = now.metrics[s].count - count;
+  if (!remaining) return;
+  const except = (key) =>
+    ((100 * (set[key].cm[s][s] - score([id], key).cm[s][s])) / remaining).toFixed(2) + "%";
+  const detail = document.createElement("span");
+  detail.textContent = `Record ${id} contains ${fmt(count)} of ${fmt(now.metrics[s].count)} S beats. Without it, S recall changes from ${except(base)} to ${except("rf_specialist")}.`;
+  note.append(document.createElement("br"), detail);
+}
+
 const allScores = (set) => Object.fromEntries(Object.keys(models).map((m) => [m, score(set, m)]));
 const totalScores = allScores(ids);
 let rid = "200",
@@ -208,7 +249,7 @@ function marker(c, x, y, cls, active, small) {
   if (c.roundRect) c.roundRect(x - r, y - r, 2 * r, 2 * r, 6);
   else c.rect(x - r, y - r, 2 * r, 2 * r);
   c.fill();
-  text(c, cls, x, y + 0.4, active ? "white" : colors[cls], small ? 10 : 12, 700);
+  text(c, cls, x, y + 0.4, active ? plotColors.surface : colors[cls], small ? 10 : 12, 700);
 }
 function drawWave() {
   const box = canvas("wave");
@@ -226,27 +267,36 @@ function drawWave() {
   const x = (s) => x0 + ((x1 - x0) * (s - start)) / windowSize,
     y = (v) => y1 - ((v - low) * (y1 - y0)) / (high - low);
   plot = { x0, x1, y0, y1 };
-  c.fillStyle = "#fcfefe";
+  c.fillStyle = plotColors.surface;
   c.fillRect(x0, y0, x1 - x0, y1 - y0);
   const step = windowSize === 20 * fs ? fs / 10 : fs / 20;
   const timeTick = [0.5, 1, 2, 5, 10].find((t) => ((x1 - x0) * t * fs) / windowSize > 58) || 10;
   for (let t = Math.ceil(start / step) * step; t <= end; t += step) {
     const major = t % (fs / 2) === 0;
     if (major || ((x1 - x0) * step) / windowSize > 3)
-      line(c, x(t), y0, x(t), y1, major ? "#d1e6e6" : "#e8f1f1", major ? 1 : 0.75);
+      line(c, x(t), y0, x(t), y1, major ? plotColors.major : plotColors.minor, major ? 1 : 0.75);
     if (t % (timeTick * fs) === 0) {
       const tick = time(t) + (timeTick < 1 ? (t % fs ? ".5" : ".0") : "");
-      text(c, tick, clamp(x(t), 23, w - 21), y1 + 16, "#617886", small ? 10 : 11);
+      text(c, tick, clamp(x(t), 23, w - 21), y1 + 16, plotColors.muted, small ? 10 : 11);
     }
   }
   const yStride = high - low > 5 ? 10 : 5;
   for (let v = low * 10; v <= high * 10; v++) {
     const pos = y(v / 10),
       large = v % yStride === 0;
-    line(c, x0, pos, x1, pos, v === 0 ? "#bdd5d6" : large ? "#dceaea" : "#eaf2f2", large ? 1 : 0.75);
-    if (large) text(c, (v / 10).toFixed(1), x0 - 7, pos, "#647b86", small ? 9 : 11, 450, "right");
+    line(
+      c,
+      x0,
+      pos,
+      x1,
+      pos,
+      v === 0 ? plotColors.zero : large ? plotColors.major : plotColors.minor,
+      large ? 1 : 0.75,
+    );
+    if (large)
+      text(c, (v / 10).toFixed(1), x0 - 7, pos, plotColors.muted, small ? 9 : 11, 450, "right");
   }
-  text(c, "mV", x0 - 6, y0 - 16, "#637b86", 10, 550, "right");
+  text(c, "mV", x0 - 6, y0 - 16, plotColors.muted, 10, 550, "right");
   const visible = [];
   for (let i = nearest(rec.peaks, start); i < rec.peaks.length && rec.peaks[i] < end; i++) {
     if (rec.peaks[i] >= start) visible.push(i);
@@ -264,7 +314,7 @@ function drawWave() {
       px = x(pos),
       cls = label(idx);
     if (idx === selected) {
-      c.globalAlpha = 0.6;
+      c.globalAlpha = 0.72;
       c.fillStyle = tints[cls];
       c.fillRect(x(pos - 90), y0, x(pos + 144) - x(pos - 90), y1 - y0);
       c.globalAlpha = 1;
@@ -272,11 +322,11 @@ function drawWave() {
       line(c, px, y0, px, y1, colors[cls], 1.2);
       c.setLineDash([]);
     } else if (mismatch(idx)) {
-      c.fillStyle = "#ff705012";
+      c.fillStyle = plotColors.errorBand;
       c.fillRect(x(pos - 40), y0, x(pos + 40) - x(pos - 40), y1 - y0);
     }
   }
-  trace(c, start, end, x, y, "#134754", small ? 1.15 : 1.62);
+  trace(c, start, end, x, y, plotColors.trace, small ? 1.35 : 1.85);
   c.restore();
   const dense = (x1 - x0) / Math.max(1, visible.length) < (small ? 18 : 23);
   for (const idx of visible) {
@@ -292,7 +342,7 @@ function drawWave() {
         (x1 - x0)) /
       windowSize;
     const compact = !active && (dense || gap < (small ? 18 : 23));
-    dot(c, px, py, active ? 5.8 : 3.9, "white");
+    dot(c, px, py, active ? 5.8 : 3.9, plotColors.surface);
     dot(c, px, py, active ? 4.2 : 2.65, colors[cls]);
     if (compact) {
       dot(c, px, 15, 3.4, colors[cls]);
@@ -302,9 +352,9 @@ function drawWave() {
       if (mode === "both") marker(c, px, 38, rec.truth[idx], active, small);
     }
     if (mismatch(idx)) {
-      const dx = compact ? 0 : small ? 8 : 10;
-      dot(c, px + dx, 6, 4.4, "#fff");
-      dot(c, px + dx, 6, 3.1, "#e25440");
+      const dx = compact ? 0 : px > w - 15 ? -9 : small ? 8 : 10;
+      dot(c, px + dx, 6, 4.4, plotColors.surface);
+      dot(c, px + dx, 6, 3.1, plotColors.errorPoint);
     }
   }
 }
@@ -318,10 +368,10 @@ function drawSingle() {
   const [min, max] = extent(a, b),
     x = (i) => (w * (i - a)) / 233,
     y = (v) => h - 19 - ((v - min) * (h - 29)) / Math.max(0.1, max - min);
-  for (let i = 0; i < w; i += 14) line(c, i, 0, i, h, "#e5eff1");
-  for (let i = 0; i < h; i += 14) line(c, 0, i, w, i, "#e5eff1");
+  for (let i = 0; i < w; i += 14) line(c, i, 0, i, h, plotColors.minor);
+  for (let i = 0; i < h; i += 14) line(c, 0, i, w, i, plotColors.minor);
   c.setLineDash([3, 3]);
-  line(c, x(peak), 0, x(peak), h, "#95acb6");
+  line(c, x(peak), 0, x(peak), h, plotColors.axis);
   c.setLineDash([]);
   const color = colors[rec.pred[model][selected]];
   trace(c, a, b, x, y, color, 1.8);
@@ -335,7 +385,7 @@ function drawOverview() {
   for (let col = 0; col < w; col++) {
     const [min, max] = extent(Math.floor(col * stride), Math.floor((col + 1) * stride));
     const y = (v) => clamp(h / 2 - v * h * 0.165, 2, h - 2);
-    line(c, col + 0.5, y(min), col + 0.5, y(max), "#9cb3bd", 0.9);
+    line(c, col + 0.5, y(min), col + 0.5, y(max), plotColors.overview, 0.9);
   }
 }
 function showTime() {
@@ -350,4 +400,137 @@ function showTime() {
   $("cursor").style.left = ((strip - thumb) * start) / lastStart() + "px";
   $("prevWindow").disabled = start === 0;
   $("nextWindow").disabled = start === lastStart();
+}
+
+// Shared navigation in both offline viewers. The form uses one-based beat numbers.
+function setupFinder() {
+  const dialog = $("finder"),
+    input = $("jumpInput");
+  function openFinder() {
+    stop();
+    hideHover();
+    input.max = rec.peaks.length;
+    input.value = selected + 1;
+    $("jumpLabel").textContent = `Record ${rid} · Beat number (1–${fmt(rec.peaks.length)})`;
+    dialog.showModal();
+    input.focus();
+    input.select();
+  }
+  function reveal() {
+    window.scrollTo(0, 0);
+    $("wave").focus({ preventScroll: true });
+  }
+  $("findBtn").onclick = $("jumpBtn").onclick = openFinder;
+  $("dismissFinder").onclick = () => dialog.close();
+  $("jumpForm").onsubmit = (e) => {
+    e.preventDefault();
+    const idx = input.valueAsNumber - 1;
+    if (!Number.isInteger(idx) || idx < 0 || idx >= rec.peaks.length) return;
+    dialog.close();
+    if (perf) setPage(false);
+    focusBeat(idx, true);
+    reveal();
+  };
+  for (const btn of dialog.querySelectorAll("[data-example]")) {
+    btn.onclick = () => {
+      dialog.close();
+      model = btn.dataset.target;
+      $("model").value = model;
+      $("modelLabel").textContent = models[model];
+      perf = false;
+      loadRecord("200", Number(btn.dataset.example) - 1);
+      reveal();
+    };
+  }
+}
+function showResult(note) {
+  const error = mismatch(selected);
+  note.dataset.error = error;
+  const title = document.createElement("strong");
+  title.textContent = error ? "Mismatch with reference" : "Matches reference";
+  note.prepend(title);
+}
+function updateRecordMeta() {
+  const parts =
+    perf && $("scope").value === "all"
+      ? ["MIT-BIH · DS2 without 202", `${ids.length} records`, `${fmt(totalScores[model].n)} beats`]
+      : ["MIT-BIH Arrhythmia Database", `${fs} Hz`, `${fmt(rec.peaks.length)} beats`];
+  $("recordMeta").innerHTML = parts.map((s) => `<span>${s}</span>`).join("");
+}
+// Cache computed colors once per theme change, outside the animation loop.
+function setupTheme() {
+  const root = document.documentElement;
+  const media = matchMedia("(prefers-color-scheme: dark)");
+  const select = $("theme");
+  select.value = root.dataset.mode;
+  function apply() {
+    const mode = select.value;
+    root.dataset.mode = mode;
+    root.dataset.theme = mode === "system" ? (media.matches ? "dark" : "light") : mode;
+    $("themeIcon").innerHTML = icon(mode);
+    $("themeLabel").textContent = select.selectedOptions[0].text;
+    const css = getComputedStyle(root);
+    const read = (key) => css.getPropertyValue("--" + key).trim();
+    document.querySelector('meta[name="theme-color"]').content = read("page");
+    colors = Object.fromEntries(classes.map((k) => [k, read(k.toLowerCase())]));
+    tints = Object.fromEntries(classes.map((k) => [k, read(k.toLowerCase() + "-bg")]));
+    plotColors = Object.fromEntries(
+      [
+        "surface",
+        "major",
+        "minor",
+        "muted",
+        "zero",
+        "trace",
+        "errorBand",
+        "errorPoint",
+        "axis",
+        "overview",
+      ].map((k) => [k, read(k)]),
+    );
+    if (rec) {
+      hideHover();
+      drawAll();
+    }
+  }
+  select.onchange = () => {
+    try {
+      localStorage.setItem("mlst-ecg-theme", select.value);
+    } catch {}
+    apply();
+  };
+  media.addEventListener("change", () => {
+    if (select.value === "system") apply();
+  });
+  apply();
+}
+function selectModelRow(e) {
+  const btn =
+    e.target.closest("button[data-model]") ||
+    e.target.closest("tr")?.querySelector("button[data-model]:not(.pickPrediction)");
+  if (!btn) return;
+  const container = btn.closest(".tableWrap");
+  const keyboard = e.detail === 0;
+  const key = btn.dataset.model;
+  chooseModel(key);
+  if (keyboard) container.querySelector(`[data-model="${key}"]`)?.focus({ preventScroll: true });
+}
+
+// Keep table labels visible and indicate when more metrics are off screen.
+function setupTableHints() {
+  for (const id of ["modelTable", "classTable"]) {
+    const wrap = $(id);
+    const hint = document.createElement("p");
+    hint.className = "scrollHint";
+    hint.textContent = "Scroll sideways for more metrics ↔";
+    hint.hidden = true;
+    wrap.before(hint);
+    const update = () => {
+      const overflow = wrap.scrollWidth > wrap.clientWidth + 1;
+      hint.hidden = !overflow;
+      wrap.tabIndex = overflow ? 0 : -1;
+    };
+    new ResizeObserver(update).observe(wrap);
+    new MutationObserver(update).observe(wrap, { childList: true });
+  }
 }

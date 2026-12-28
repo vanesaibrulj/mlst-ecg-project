@@ -4,11 +4,13 @@
 
 ## View the comparison offline
 
-Open `ECG_Comparison.html` in a browser. It starts on the two-stage SVM and includes all eight sets of predictions. Select any model in **Performance** to change the summary and confusion matrix. Click a matrix cell to inspect a matching beat on the waveform. The three shortcuts open the examples below. **Export CSV** saves predictions for the displayed scope.
+Open `ECG_Comparison.html` in a browser. It opens on the waveform for record 200, beat 52, with **Random Forest · S specialist** selected. It includes the eight models below and the [S specialist](../s_specialist/README.md), which can revise S decisions. Use **System**, **Light** or **Dark** in the top right. System follows changes to the device theme. The browser remembers your choice when local storage is available. Select any model in **Performance** to change the summary and confusion matrix. Click a matrix cell to inspect a matching beat on the waveform. Open **Find beat** to jump to a numbered beat in the current record or choose any of the three examples below. A pink marker shows where the active model disagrees with the reference annotation. **Export CSV** saves predictions for the displayed scope.
 
 The comparison runs from saved outputs and needs no server or Python installation once built. The generated file contains ECG recordings and is excluded from Git. To build it from the saved predictions after preparing the data with notebook 01, run `python s_preserving/build_comparison.py` from the project folder. This checks the beat order and S decisions and matches each waveform and RR interval against the processed data. The original demo remains separate.
 
-## How the models compare
+The specialist raised overall S precision from 34.3% to 59.3% and S recall from 68.3% to 95.5% compared with the two-stage forest. Excluding record 232, S recall dropped from 84.25% to 80.75%. The viewer shows both comparisons. See [all specialist results](../s_specialist/results.csv) for the role of the rhythm rule.
+
+## How the original eight models compare
 
 The original models use 43 features. The previous update uses recording context to classify all four classes. The two-stage experiment reserves the S decision for the original model and uses recording context to distinguish N, V and F.
 
@@ -32,8 +34,8 @@ The original models use 43 features. The previous update uses recording context 
 | Beat | Reference | What happened |
 |---|---|---|
 | 52 | V | The original SVM predicted N. The two-stage SVM predicted V. |
-| 295 | S | The previous tree update missed this beat. Both two-stage tree models kept the correct original S call. |
-| 444 | N | Both original tree models called it S. The previous update fixed that error, but preserving every S decision brings the false alarm back. Both SVM versions classified it correctly. |
+| 295 | S | The previous tree update missed this beat. Both two-stage tree models kept the correct original S call. The specialist predicted N. |
+| 444 | N | Both original tree models called it S. The previous update fixed that error, but preserving every S decision brings the false alarm back. Both SVM versions and the specialist classified it correctly. |
 
 ## Training and validation
 
@@ -59,6 +61,6 @@ python s_preserving/build_comparison.py
 python -m unittest discover -s s_preserving
 ```
 
-These commands replace the saved results in this folder. The figures above describe the model files listed in `model_ids.json` at the time of the experiment. Re-evaluating with other versions of the original model files can change the predictions. The saved `svm_nvf_ds1.joblib` is the second stage and needs the original SVM for four-class predictions. In the [beat-level export](beat_predictions.csv), columns ending in `_keep` give two-stage predictions and `_context` denotes the previous tree update.
+These commands replace the saved results in this folder. If the forests have changed, regenerate the [specialist predictions](../s_specialist/README.md#reproduce) before building the viewer. The figures above describe the model files listed in `model_ids.json` at the time of the experiment. Re-evaluating with other versions of the original model files can change the predictions. The saved `svm_nvf_ds1.joblib` is the second stage and needs the original SVM for four-class predictions. In the [beat-level export](beat_predictions.csv), columns ending in `_keep` give two-stage predictions and `_context` denotes the previous tree update.
 
 [Overall results](comparison.csv) · [Class metrics](by_class.csv) · [Confusion matrices](confusion.csv) · [Per-record results](by_record.csv) · [Grouped validation](grouped_validation.csv) · [Model fingerprints](model_ids.json)

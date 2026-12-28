@@ -64,6 +64,17 @@ class ComparisonTests(unittest.TestCase):
                     self.assertTrue(record["pred"][name] == "".join(beats[name]),
                                     "Explorer and the saved comparison disagree.")
 
+    def test_specialist_in_both_viewers(self):
+        saved = pd.read_csv(HERE.parent / "s_specialist/predictions.csv", dtype={"record": str})
+        for path in [HERE / "ECG_Comparison.html", HERE.parent / "demo/ECG_Viewer.html"]:
+            if not path.exists():
+                self.skipTest("Build both viewers first.")
+            payload = read_viewer(path)
+            for rid, beats in saved.groupby("record"):
+                record = payload["records"][rid]
+                self.assertEqual("".join(beats.reference), record["truth"])
+                self.assertEqual("".join(beats.rf_specialist), record["pred"]["rf_specialist"])
+
     def test_viewer_data(self):
         path = HERE / "ECG_Comparison.html"
         if not path.is_file():
@@ -71,13 +82,15 @@ class ComparisonTests(unittest.TestCase):
         payload = read_viewer(path)
         saved = pd.read_csv(HERE / "beat_predictions.csv", dtype={"record": str})
         self.assertEqual(set(payload["records"]), set(saved.record))
-        self.assertEqual(payload["modelIds"], json.loads((HERE / "model_ids.json").read_text()))
+        hashes = json.loads((HERE / "model_ids.json").read_text())
+        hashes.update(json.loads((HERE.parent / "s_specialist/model_ids.json").read_text()))
+        self.assertEqual(payload["modelIds"], hashes)
         for rid, beats in saved.groupby("record"):
             record = payload["records"][rid]
             self.assertEqual(len(record["peaks"]), len(beats))
             self.assertEqual(len(record["rr"]), len(beats))
             self.assertEqual(record["truth"], "".join(beats.reference))
-            self.assertEqual(set(record["pred"]), set(MODELS))
+            self.assertEqual(set(record["pred"]), set(MODELS) | {"rf_specialist"})
             for name in MODELS:
                 self.assertEqual(record["pred"][name], "".join(beats[name]))
 

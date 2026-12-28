@@ -1,6 +1,6 @@
 # ECG Arrhythmia Classification
 
-[**Read the 16-page project report**](report/MLST_ECG_Report.pdf) · [Watch the 50-second demo](demo/MLST_ECG_Demo.mp4) · [Find the source tables](report/README.md) · [Reproduce the project](docs/README.md)
+[**Read the 20-page project report**](report/MLST_ECG_Report.pdf) · [Watch the 50-second demo](demo/MLST_ECG_Demo.mp4) · [Find the source tables](report/README.md) · [Reproduce the project](docs/README.md)
 
 MLST Project 16 studies **how well a classifier recognises heartbeats from an ECG recording it has never seen**. We compare a majority-class baseline, logistic regression, Random Forest, SVM and XGBoost on the [MIT-BIH Arrhythmia Database](https://physionet.org/content/mitdb/1.0.0/).
 
@@ -10,7 +10,7 @@ A Random Forest with the same settings scored **0.903 macro F1** when we split i
 
 ## Findings on unseen patients
 
-We compared all methods on 47,527 beats from 21 patients after excluding record 202. The [matched baselines](report/matched_baselines.csv) use the same patients as all eight model variants. The two-stage forest keeps every original S prediction, including false alarms, while using recording context to choose among N, V and F.
+We compared all methods on 47,527 beats from 21 patients after excluding record 202. The [matched baselines](report/matched_baselines.csv) use the same patients as all nine model variants in the PDF. The two-stage forest keeps every original S prediction, including false alarms, while using recording context to choose among N, V and F.
 
 | Method | Accuracy | Macro F1 | S recall | V recall |
 |---|---:|---:|---:|---:|
@@ -19,10 +19,13 @@ We compared all methods on 47,527 beats from 21 patients after excluding record 
 | Original Random Forest | 86.8% | 0.538 | 68.3% | 90.9% |
 | Context Random Forest | 94.7% | 0.614 | 11.1% | 97.9% |
 | Two-stage Random Forest | 92.8% | 0.680 | 68.3% | 93.7% |
+| Random Forest + S specialist | 96.3% | 0.758 | 95.5% | 97.5% |
 | Two-stage SVM | 92.5% | 0.626 | 62.8% | 95.3% |
 | Two-stage XGBoost | 91.4% | 0.630 | 45.1% | 93.5% |
 
-The two-stage forest had the highest observed macro F1. It found 1,216 of 1,781 supraventricular beats but produced 2,328 false S calls. The context forest made the fewest total errors. See [all variants](s_preserving/comparison.csv) and [per-class results](s_preserving/by_class.csv).
+Among the first eight variants, the two-stage forest had the highest observed macro F1. It found 1,216 of 1,781 supraventricular beats but produced 2,328 false S calls. The context forest made the fewest total errors. See [the original eight variants](s_preserving/comparison.csv) and [per-class results](s_preserving/by_class.csv).
+
+The [S specialist](s_specialist/README.md) adds a binary XGBoost classifier and a recording-level rhythm rule. Compared with the two-stage forest, S precision rose from **34.3% to 59.3%** and false S calls fell from 2,328 to 1,167. The gain in recall depends heavily on record 232. Across the other 20 records, S recall fell from 84.25% to 80.75%. The [per-record results](s_specialist/by_record.csv) show the trade-off. [Pages 13-15 of the report](report/MLST_ECG_Report.pdf#page=13) explain the thresholds and the role of the rhythm rule.
 
 The project classifies previously annotated beats offline. Since earlier DS2 results motivated the follow-up models, the final comparison is exploratory. Confirming the ranking requires fresh patients. This is an educational prototype.
 
@@ -48,7 +51,7 @@ Open the notebooks inside `notebooks/` and select the kernel from the environmen
 
 ## ECG Explorer
 
-Open `demo/ECG_Viewer.html` in a browser if you already have the generated file. It works offline. Choose a recording, play the ECG, compare Random Forest, XGBoost and SVM predictions, or select a confusion matrix cell to inspect a beat.
+Open `demo/ECG_Viewer.html` in a browser if you already have the generated file. It works offline. Use **System**, **Light** or **Dark** in the top right. System follows changes to the device theme. The browser remembers your choice when local storage is available. Choose a recording, play the ECG, compare Random Forest, XGBoost and SVM predictions, or select a confusion matrix cell to inspect a beat.
 
 To build it after running notebook **01**, use the project environment and run this command from the repository root.
 
@@ -72,6 +75,8 @@ python demo/build_viewer.py --report --open
 ## Two-stage comparison
 
 The [two-stage experiment](s_preserving/README.md) compares SVM, Random Forest and XGBoost while preserving each original model’s decisions about supraventricular beats. The [results table](s_preserving/comparison.csv) includes recall, precision and error counts. The comparison uses the saved original model versions described in the experiment so it can reproduce the published predictions across checkouts.
+
+The comparison opens with the S specialist selected. Choose **Performance** to compare all nine variants. Use **System**, **Light** or **Dark** in the top right. System follows changes to the device theme. The browser remembers your choice when local storage is available.
 
 After running notebook **01**, build the comparison from the saved predictions and open `s_preserving/ECG_Comparison.html` in a browser.
 

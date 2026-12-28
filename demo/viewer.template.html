@@ -3,9 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FAFAFD">
 <meta name="referrer" content="no-referrer">
 <title>ECG Explorer · MLST</title>
+<script data-theme-init>
+  // Resolve before first paint. Storage can be disabled for standalone file URLs.
+  (() => {
+    let mode;
+    try { mode = localStorage.getItem("mlst-ecg-theme"); } catch {}
+    if (mode !== "light" && mode !== "dark") mode = "system";
+    const root = document.documentElement;
+    root.dataset.mode = mode;
+    root.dataset.theme = mode === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : mode;
+  })();
+</script>
 <style>/* VIEWER_STYLES */</style>
 </head>
 <body>
@@ -16,7 +28,16 @@
       <button id="viewerTab" class="active" aria-pressed="true"><i data-icon="wave"></i>Waveform</button>
       <button id="statsTab" aria-pressed="false"><i data-icon="chart"></i>Performance</button>
     </nav>
-    <div class="tools"><button id="helpBtn"><i data-icon="help"></i>Guide</button><span class="divider"></span><span class="project">MLST <b>16</b></span></div>
+    <div class="tools">
+      <button id="findBtn" aria-label="Find beat" aria-haspopup="dialog" title="Go to a beat or example"><i data-icon="find"></i><span>Find beat</span></button>
+      <button id="helpBtn" aria-label="Guide" aria-haspopup="dialog"><i data-icon="help"></i><span>Guide</span></button>
+      <label class="themeChoice" title="Color theme">
+        <i id="themeIcon"></i><span id="themeLabel">System</span><i data-icon="down"></i>
+        <select id="theme" aria-label="Color theme">
+          <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
+        </select>
+      </label>
+    </div>
   </div>
 </header>
 <main class="wrap">
@@ -30,16 +51,16 @@
       <label class="picker" id="scopeWrap" hidden><i data-icon="stack"></i><span id="scopeLabel">All 21 records</span><i data-icon="down"></i>
         <select id="scope" aria-label="Evaluation set"><option value="all">All 21 records</option><option value="one">Current record</option></select>
       </label>
-      <label class="picker"><i data-icon="model"></i><span id="modelLabel"></span><i data-icon="down"></i>
+      <label class="picker filterModel"><i data-icon="model"></i><span id="modelLabel"></span><i data-icon="down"></i>
         <select id="model" aria-label="Prediction model"></select>
       </label>
-      <button id="exportBtn" class="primary"><i data-icon="download"></i>Export CSV</button>
+      <button id="exportBtn" title="Export CSV" class="primary"><i data-icon="download"></i><span>Export CSV</span></button>
     </div>
   </div>
   <section id="viewer" aria-label="Waveform viewer">
     <article class="panel wavePanel">
       <div class="waveTop">
-        <div class="waveHeading"><h2>ECG waveform</h2><span class="lead">MLII</span><span id="labelOrder" hidden>Prediction above reference</span></div>
+        <div class="waveHeading"><h2><i data-icon="wave"></i>ECG waveform</h2><span class="lead">Lead MLII</span><span id="labelOrder" hidden>Prediction above reference</span></div>
         <div class="waveModes">
           <label class="picker quiet"><span id="labelMode">Predictions</span><i data-icon="down"></i>
             <select id="labels" aria-label="Beat labels"><option value="pred">Predictions</option><option value="true">Reference</option><option value="both">Both labels</option></select>
@@ -57,7 +78,7 @@
       <div class="legend" id="legend">
         <span><b class="N">N</b>Normal</span><span><b class="S">S</b>Supraventricular</span>
         <span><b class="V">V</b>Ventricular</span><span><b class="F">F</b>Fusion</span>
-        <span class="issue"><i class="errorDot"></i>Mismatch</span>
+        <span class="issue" title="The prediction differs from the reference label"><i class="errorDot"></i>Mismatch</span>
         <span id="windowInfo"></span>
       </div>
       <div class="transport">
@@ -81,9 +102,9 @@
 
     <div class="bottom">
       <article class="panel inspect">
-        <div class="panelTitle"><h2>Beat inspector</h2>
+        <div class="panelTitle"><h2><i data-icon="inspect"></i>Beat inspector</h2>
           <div class="beatNav"><button id="previous" aria-label="Previous beat" title="Previous beat (←)" data-icon="left"></button>
-            <strong id="beatNumber"></strong><button id="next" aria-label="Next beat" title="Next beat (→)" data-icon="right"></button></div>
+            <button id="jumpBtn" aria-haspopup="dialog" title="Go to beat"><span id="beatNumber"></span><i data-icon="down"></i></button><button id="next" aria-label="Next beat" title="Next beat (→)" data-icon="right"></button></div>
         </div>
         <div class="detail">
           <div class="inset"><canvas id="single" role="img" aria-label="Selected 234-sample beat"></canvas>
@@ -94,9 +115,9 @@
         <p id="comparisonNote"></p>
       </article>
       <article class="panel models">
-        <div class="panelTitle"><h2>Model comparison</h2><span class="muted" id="compareHint">Selected beat</span></div>
+        <div class="panelTitle"><h2><i data-icon="stack"></i>Model comparison</h2><span class="muted" id="compareHint">Select a model to compare</span></div>
         <div class="tableWrap">
-          <table class="modelTable"><thead><tr><th>Model</th><th>Prediction</th><th>Result</th><th>Record accuracy</th></tr></thead><tbody id="compareBody"></tbody></table>
+          <table class="modelTable"><thead><tr><th>Model</th><th><span class="longLabel">Prediction</span><span class="shortLabel">Label</span></th><th>Result</th><th>Record accuracy</th></tr></thead><tbody id="compareBody"></tbody></table>
         </div>
       </article>
     </div>
@@ -106,18 +127,19 @@
     <p id="changes" role="status" hidden></p>
     <div class="bottom statsGrid">
       <article class="panel">
-        <div class="panelTitle"><h2>Confusion matrix</h2><label><input type="checkbox" id="percent"> Row %</label></div>
+        <div class="panelTitle"><h2><i data-icon="matrix"></i>Confusion matrix</h2><label><input type="checkbox" id="percent"> Row %</label></div>
         <p class="caption">Rows show the reference. Columns show predictions.</p>
         <div id="matrix"></div><p class="caption">Select any nonzero cell to inspect a matching example.</p>
       </article>
       <article class="panel">
-        <div class="panelTitle"><h2>Performance by class</h2></div>
+        <div class="panelTitle"><h2><i data-icon="chart"></i>Performance by class</h2></div>
         <div class="tableWrap" id="classTable"></div>
+        <div id="sResults" class="sResults" role="status"></div>
         <p class="caption">Recall (sensitivity) measures the fraction of reference beats in each class correctly identified. Specificity measures how often beats from other classes are correctly excluded. A dash indicates an undefined rate.</p>
       </article>
     </div>
     <article class="panel">
-      <div class="panelTitle"><h2>Compare models</h2><span class="muted" id="evalHint"></span></div>
+      <div class="panelTitle"><h2><i data-icon="stack"></i>Compare models</h2><span class="muted" id="evalHint"></span></div>
       <div class="tableWrap" id="modelTable"></div>
       <p class="caption">Macro F1 averages the four class scores, assigning zero if both support and predictions are absent. Scores describe this fixed, previously inspected test set.</p>
     </article>
@@ -128,18 +150,37 @@
 <footer class="wrap"><span><i data-icon="book"></i>Educational use only · Offline recordings</span>
   <span>Data from <a href="https://physionet.org/content/mitdb/1.0.0/" target="_blank" rel="noopener noreferrer">MIT-BIH Arrhythmia Database</a></span>
 </footer>
+<dialog id="finder" aria-labelledby="finderTitle">
+  <div class="panelTitle">
+    <h2 id="finderTitle"><i data-icon="find"></i>Find beat</h2>
+    <button id="dismissFinder" class="square" data-icon="close" aria-label="Close beat finder"></button>
+  </div>
+  <form id="jumpForm">
+    <label id="jumpLabel" for="jumpInput">Beat number</label>
+    <input type="number" id="jumpInput" min="1" step="1" inputmode="numeric" required>
+    <button type="submit" class="primary">Go to beat<i data-icon="right"></i></button>
+  </form>
+  <div class="examples" role="group" aria-label="Waveform examples from record 200">
+    <h3>Examples from record 200</h3>
+    <button data-example="52" data-target="svm"><span>Beat 52</span>SVM misses a V beat<i data-icon="right"></i></button>
+    <button data-example="295" data-target="rf_context"><span>Beat 295</span>Missed S beat<i data-icon="right"></i></button>
+    <button data-example="444" data-target="rf"><span>Beat 444</span>False S alarm<i data-icon="right"></i></button>
+  </div>
+</dialog>
 <dialog id="help" aria-labelledby="guideTitle">
   <div class="panelTitle"><h2 id="guideTitle">Exploring the ECG</h2><button id="close" class="square" data-icon="close" aria-label="Close guide"></button></div>
   <div class="guide">
-    <p>Choose a record and a classifier. Each letter above the trace labels one heartbeat. Dots replace letters when beats are close together. A red dot marks a mismatch. That means the selected model predicted a different class from the reference annotation. In <b>Both labels</b> mode the prediction appears above the reference.</p>
+    <p>Choose a record and a classifier. Use <b>Find beat</b> to jump to a beat number or open an example from record 200. Each letter above the trace labels one heartbeat. Dots replace letters when beats are close together. A pink dot marks a mismatch. That means the selected model predicted a different class from the reference annotation. In <b>Both labels</b> mode the prediction appears above the reference.</p>
     <p>Click a beat to inspect its waveform and the time between adjacent beats (RR). The mini waveform covers 250 ms before and 400 ms after the annotation. The overview beneath the chart lets you jump through the full recording.</p>
     <div class="keys"><kbd>Space</kbd>Play or pause<kbd>← &nbsp; →</kbd>Previous or next beat<kbd>E</kbd>Next error</div>
     <h3>Beat labels</h3>
     <div id="definitions"></div>
     <h3>Data and model scope</h3>
     <p id="scopeNote"></p>
-    <p>The updated Random Forest and XGBoost models use 46 features that compare timing and waveform shape with other beats in the same recording. The original models and SVM use 43 features. All five use offline data, including the following beat interval. The viewer cannot detect new peaks or diagnose a condition.</p>
-    <p>Export CSV saves reference labels, all five predictions, beat timestamps and RR intervals. In the waveform view it exports the selected recording. In Performance it uses the chosen evaluation set.</p>
+    <p>The updated Random Forest and XGBoost models use 46 features that compare timing and waveform shape with other beats in the same recording. The original models and SVM use 43 features. All six use offline data, including the following beat interval. The viewer cannot detect new peaks or diagnose a condition.</p>
+    <p><b>Random Forest · S specialist</b> combines a binary XGBoost classifier with the forest and a rhythm rule. It can add or remove S calls. Results vary across recordings, particularly 200, 222 and 232. Use Performance to compare the current recording with the full test set.</p>
+    <p><b>Color theme</b> follows your system by default. Select Light or Dark to override it. The browser remembers the setting when local storage is available.</p>
+    <p>Export CSV saves reference labels, all six predictions, beat timestamps and RR intervals. In the waveform view it exports the selected recording. In Performance it uses the chosen evaluation set.</p>
     <details><summary>Model file fingerprints (SHA-256 prefixes)</summary><pre id="ids"></pre></details>
   </div>
 </dialog>

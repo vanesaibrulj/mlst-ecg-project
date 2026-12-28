@@ -3,6 +3,7 @@
 import argparse
 import base64
 import json
+import hashlib
 from pathlib import Path
 import sys
 import webbrowser
@@ -80,6 +81,28 @@ def load_signal(folder, rid, beats):
     )
 
 
+def add_specialist(records, ids):
+    """Bind saved predictions to matching records, annotations and forest versions."""
+    directory = ROOT / "s_specialist"
+    fingerprint = json.loads((directory / "model_ids.json").read_text())
+    for name, expected in fingerprint.items():
+        if name in ids:
+            actual = ids[name]
+        else:
+            actual = hashlib.sha256((directory / name).read_bytes()).hexdigest()[:12]
+        if actual != expected:
+            raise ValueError(f"Specialist mismatch for {name}. Rerun s_specialist/evaluate_s.py.")
+    saved = pd.read_csv(directory / "predictions.csv", dtype={"record": str})
+    if set(saved.record) != set(records) or not saved.rf_specialist.isin(CLASSES).all():
+        raise ValueError("Invalid specialist recordings or labels")
+    for rid, group in saved.groupby("record"):
+        if ("".join(group.reference) != records[rid]["truth"]
+                or not np.array_equal(group.beat, np.arange(1, len(group) + 1))):
+            raise ValueError(f"Misaligned specialist beat in record {rid}")
+        records[rid]["pred"]["rf_specialist"] = "".join(group.rf_specialist)
+    ids.update(fingerprint)
+
+
 def prepare(data, models, report=None):
     from context_evaluation import predict, save_comparison, test_rows
 
@@ -97,9 +120,11 @@ def prepare(data, models, report=None):
         r["pred"] = {name: "".join(y[part.index]) for name, y in predictions.items()}
         records[rid] = r
         print(f"Record {rid} · {len(part):,} verified beats")
+    viewer_ids = ids.copy()
+    add_specialist(records, viewer_ids)
     if report is not None:
         save_comparison(test, predictions, scores, ids, report)
-    return dict(fs=FS, classes=CLASSES, records=records, modelIds=ids)
+    return dict(fs=FS, classes=CLASSES, records=records, modelIds=viewer_ids)
 
 
 def build(payload, output):

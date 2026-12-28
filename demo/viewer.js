@@ -31,7 +31,9 @@ function drawDetails() {
     .join("");
   const family = model.split("_")[0];
   const result = $("comparisonNote");
-  if (family === "svm") {
+  if (model === "rf_specialist") {
+    result.textContent = `S specialist predicts ${pred}. Original Random Forest predicts ${rec.pred.rf[selected]}. The reference is ${ref}.`;
+  } else if (family === "svm") {
     result.textContent = mismatch(selected)
       ? `SVM predicted ${pred}. The reference annotation is ${ref}.`
       : `SVM matches the reference annotation (${ref}).`;
@@ -41,14 +43,16 @@ function drawDetails() {
     const change =
       oldLabel === newLabel
         ? `Both versions predict ${newLabel}.`
-        : `The prediction changed from ${oldLabel} to ${newLabel}.`;
+        : `Original predicts ${oldLabel}. Updated predicts ${newLabel}.`;
     result.textContent = `${models[family].split(" · ")[0]} · ${change} The reference is ${ref}.`;
   }
+  showResult($("comparisonNote"));
   $("nextError").disabled = recordScores[model].correct === rec.truth.length;
   drawSingle();
 }
 function compareVersions(set) {
   const note = $("changes");
+  if (model === "rf_specialist") return specialistComparison(set, "rf", "original Random Forest");
   note.hidden = model === "svm";
   if (note.hidden) return;
   const family = model.split("_")[0];
@@ -76,13 +80,17 @@ function renderStats() {
   $("scopeLabel").textContent = aggregated ? "All 21 records" : "Record " + rid;
   $("evalHint").textContent = aggregated ? "All test records" : "Record " + rid;
   compareVersions(set);
+  showSupraventricularCounts(s);
   $("summary").innerHTML = [
     ["Beats evaluated", fmt(s.n)],
     ["Accuracy", pct(s.accuracy)],
     ["Macro F1", s.macro.toFixed(3)],
     ["Errors", fmt(s.n - s.correct)],
   ]
-    .map(([label, n]) => `<div>${label}<b>${n}</b></div>`)
+    .map(
+      ([label, n]) =>
+        `<div class="${label === "Errors" ? "errors" : ""}">${label}<b>${n}</b></div>`,
+    )
     .join("");
   $("matrix").innerHTML =
     "<span></span>" +
@@ -95,10 +103,10 @@ function renderStats() {
             .map((num, j) => {
               const frac = s.metrics[i].count ? num / s.metrics[i].count : 0;
               const val = $("percent").checked ? (s.metrics[i].count ? pct(frac) : "—") : fmt(num);
-              const bg = i === j ? "0,114,106" : "205,75,48";
+              const bg = i === j ? "var(--correct-rgb)" : "var(--error-rgb)";
               const desc = `${classes[i]} predicted as ${classes[j]} · ${fmt(num)} ${num === 1 ? "beat" : "beats"}`;
               return `<button data-pair="${classes[i]}${classes[j]}" title="${desc}" aria-label="${desc}"
-        ${num ? "" : "disabled"} style="color:${frac > 0.57 ? "white" : "#163443"};background:rgba(${bg},${num ? 0.1 + frac * 0.87 : 0.035})">${val}</button>`;
+        ${num ? "" : "disabled"} style="color:${frac >= 0.5 ? "var(--strong-cell)" : "var(--ink)"};background:rgba(${bg},${num ? (frac >= 0.5 ? 0.55 + frac * 0.45 : 0.08 + frac * 0.55) : 0.025})">${val}</button>`;
             })
             .join(""),
       )
@@ -153,14 +161,12 @@ function setPage(showStats) {
     $(id).classList.toggle("active", active);
     $(id).setAttribute("aria-pressed", active);
   }
-  $("recTitle").textContent = perf && $("scope").value === "all" ? "All test records" : "Record " + rid;
+  $("recTitle").textContent =
+    perf && $("scope").value === "all" ? "All test records" : "Record " + rid;
   $("record").disabled = perf && $("scope").value === "all";
   document.querySelector(".recordSelect i").hidden = $("record").disabled;
   $("record").hidden = $("record").disabled;
-  $("recordMeta").textContent =
-    perf && $("scope").value === "all"
-      ? "MIT-BIH Arrhythmia Database  ·  DS2 excluding 202  ·  21 records"
-      : `MIT-BIH Arrhythmia Database  ·  ${fs} Hz  ·  ${fmt(rec.peaks.length)} beats`;
+  updateRecordMeta();
   drawAll();
 }
 function hideHover() {
@@ -255,7 +261,7 @@ function play() {
 function exportCsv() {
   const all = perf && $("scope").value === "all";
   const rows = [
-    "record,beat,sample,time_s,rr_before_ms,rr_after_ms,reference,random_forest,xgboost,svm,random_forest_context,xgboost_context",
+    "record,beat,sample,time_s,rr_before_ms,rr_after_ms,reference,random_forest,xgboost,svm,random_forest_context,xgboost_context,rf_s_specialist",
   ];
   for (const key of all ? ids : [rid]) {
     const r = records[key];
@@ -273,6 +279,7 @@ function exportCsv() {
           r.pred.svm[i],
           r.pred.rf_context[i],
           r.pred.xgb_context[i],
+          r.pred.rf_specialist[i],
         ].join(","),
       ),
     );
@@ -290,6 +297,9 @@ function exportCsv() {
 }
 
 function setup() {
+  setupTheme();
+  setupFinder();
+  setupTableHints();
   // Some browsers retain form values after the page is reloaded.
   for (const key of ["scope", "rate", "labels"]) {
     const field = $(key);
@@ -351,8 +361,12 @@ function setup() {
   $("rate").onchange = (e) => {
     $("rateLabel").textContent = e.target.selectedOptions[0].text;
   };
-  $("viewerTab").onclick = () => setPage(false);
-  $("statsTab").onclick = () => setPage(true);
+  for (const tab of ["viewerTab", "statsTab"]) {
+    $(tab).onclick = () => {
+      setPage(tab === "statsTab");
+      window.scrollTo(0, 0);
+    };
+  }
   $("exportBtn").onclick = exportCsv;
   $("helpBtn").onclick = () => {
     stop();
@@ -376,14 +390,12 @@ function setup() {
         perf = false;
         loadRecord(id, idx);
         window.scrollTo(0, 0);
+        $("wave").focus({ preventScroll: true });
         return;
       }
     }
   };
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest("button[data-model]");
-    if (btn) chooseModel(btn.dataset.model);
-  });
+  document.addEventListener("click", selectModelRow);
   function hit(e) {
     const x = e.clientX - $("wave").getBoundingClientRect().left;
     const idx = nearest(
@@ -422,6 +434,7 @@ function setup() {
     if (
       perf ||
       $("help").open ||
+      $("finder").open ||
       e.ctrlKey ||
       e.altKey ||
       e.metaKey ||

@@ -11,7 +11,7 @@ ROOT = HERE.parent
 DEMO = ROOT / "demo"
 sys.path.insert(0, str(DEMO))
 sys.path.insert(0, str(ROOT / "notebooks"))
-from build_viewer import CLASSES, FS, load_signal
+from build_viewer import CLASSES, FS, load_signal, add_specialist
 from context_evaluation import test_rows
 
 MODELS = ("svm", "svm_keep", "rf", "rf_context", "rf_keep", "xgb", "xgb_context", "xgb_keep")
@@ -41,6 +41,7 @@ def prepare():
         record["pred"] = {name: "".join(saved.loc[part.index, name]) for name in MODELS}
         records[rid] = record
     ids = json.loads((HERE / "model_ids.json").read_text(encoding="utf-8"))
+    add_specialist(records, ids)
     return dict(fs=FS, classes=CLASSES, modelIds=ids, records=records)
 
 

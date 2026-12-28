@@ -7,11 +7,21 @@ Object.assign(models, {
   xgb_keep: "XGBoost · two-stage",
   svm_keep: "SVM · two-stage",
 });
-const modelOrder = ["svm", "svm_keep", "rf", "rf_context", "rf_keep", "xgb", "xgb_context", "xgb_keep"];
+const modelOrder = [
+  "svm",
+  "svm_keep",
+  "rf",
+  "rf_context",
+  "rf_keep",
+  "rf_specialist",
+  "xgb",
+  "xgb_context",
+  "xgb_keep",
+];
 for (const key of modelOrder) {
   if (!totalScores[key]) totalScores[key] = score(ids, key);
 }
-model = "svm_keep";
+model = "rf_specialist";
 
 function modelButton(key) {
   const [name, version] = models[key].split(" · ");
@@ -43,12 +53,14 @@ function drawDetails() {
     const title = `${models[key]} · ${label} · ${err ? "Mismatch" : "Match"}`;
     return `<td><button class="pickPrediction" data-model="${key}" aria-pressed="${key === model}" aria-label="${title}" title="${title}">${badge(label)}<span class="${err ? "miss" : "match"}">${icon(err ? "err" : "ok")}</span></button></td>`;
   }
-  $("compareBody").innerHTML = ["svm", "rf", "xgb"]
-    .map(
-      (key) =>
-        `<tr><th scope="row">${models[key].split(" · ")[0]}</th>${predictionCell(key)}${predictionCell(key + "_context")}${predictionCell(key + "_keep")}</tr>`,
-    )
-    .join("");
+  $("compareBody").innerHTML =
+    ["svm", "rf", "xgb"]
+      .map(
+        (key) =>
+          `<tr><th scope="row">${models[key].split(" · ")[0]}</th>${predictionCell(key)}${predictionCell(key + "_context")}${predictionCell(key + "_keep")}</tr>`,
+      )
+      .join("") +
+    `<tr><th scope="row" colspan="3">Random Forest · S specialist</th>${predictionCell("rf_specialist")}</tr>`;
   const family = model.split("_")[0],
     orig = rec.pred[family][selected],
     after = rec.pred[family + "_keep"][selected];
@@ -57,13 +69,20 @@ function drawDetails() {
     orig === after
       ? `Original and two-stage ${name} both predict ${orig}.`
       : `Two-stage ${name} changed the original prediction from ${orig} to ${after}.`;
-  const extra = family === "svm" ? "" : ` Context predicts ${rec.pred[family + "_context"][selected]}.`;
-  $("comparisonNote").textContent = comparison + extra + ` The reference is ${ref}.`;
+  const extra =
+    family === "svm" ? "" : ` Context predicts ${rec.pred[family + "_context"][selected]}.`;
+  $("comparisonNote").textContent =
+    model === "rf_specialist"
+      ? `S specialist predicts ${pred}. Two-stage Random Forest predicts ${after}. The reference is ${ref}.`
+      : comparison + extra + ` The reference is ${ref}.`;
+  showResult($("comparisonNote"));
   $("nextError").disabled = recordScores[model].correct === rec.truth.length;
   drawSingle();
 }
 function compareVersions(set) {
   const family = model.split("_")[0];
+  if (model === "rf_specialist")
+    return specialistComparison(set, "rf_keep", "two-stage Random Forest");
   // Context is the earlier tree update. Show that comparison when its row is selected.
   const key = model.endsWith("_context") ? model : family + "_keep";
   let fixed = 0,
@@ -104,15 +123,20 @@ function renderStats() {
   const set = aggregated ? totalScores : recordScores,
     s = set[model];
   $("scopeLabel").textContent = aggregated ? "All 21 records" : "Record " + rid;
-  $("evalHint").textContent = `${fmt(s.n)} beats · ${aggregated ? "All 21 records" : "Record " + rid}`;
+  $("evalHint").textContent =
+    `${fmt(s.n)} beats · ${aggregated ? "All 21 records" : "Record " + rid}`;
   compareVersions(set);
+  showSupraventricularCounts(s);
   $("summary").innerHTML = [
     ["Accuracy", pct(s.accuracy)],
     ["Macro F1", s.macro.toFixed(3)],
     ["S recall", pct(s.metrics[1].recall)],
     ["S precision", pct(s.metrics[1].precision)],
   ]
-    .map(([label, n]) => `<div>${label}<b>${n}</b></div>`)
+    .map(
+      ([label, n]) =>
+        `<div class="${label === "Errors" ? "errors" : ""}">${label}<b>${n}</b></div>`,
+    )
     .join("");
   $("matrix").innerHTML =
     "<span></span>" +
@@ -125,10 +149,10 @@ function renderStats() {
             .map((num, j) => {
               const frac = s.metrics[i].count ? num / s.metrics[i].count : 0;
               const val = $("percent").checked ? (s.metrics[i].count ? pct(frac) : "—") : fmt(num);
-              const bg = i === j ? "0,114,106" : "205,75,48";
+              const bg = i === j ? "var(--correct-rgb)" : "var(--error-rgb)";
               const desc = `${classes[i]} predicted as ${classes[j]} · ${fmt(num)} ${num === 1 ? "beat" : "beats"}`;
               return `<button data-pair="${classes[i]}${classes[j]}" title="${desc}" aria-label="${desc}"
-        ${num ? "" : "disabled"} style="color:${frac > 0.57 ? "white" : "#163443"};background:rgba(${bg},${num ? 0.1 + frac * 0.87 : 0.035})">${val}</button>`;
+        ${num ? "" : "disabled"} style="color:${frac >= 0.5 ? "var(--strong-cell)" : "var(--ink)"};background:rgba(${bg},${num ? (frac >= 0.5 ? 0.55 + frac * 0.45 : 0.08 + frac * 0.55) : 0.025})">${val}</button>`;
             })
             .join(""),
       )
@@ -186,14 +210,12 @@ function setPage(showStats) {
     $(id).classList.toggle("active", active);
     $(id).setAttribute("aria-pressed", active);
   }
-  $("recTitle").textContent = perf && $("scope").value === "all" ? "All test records" : "Record " + rid;
+  $("recTitle").textContent =
+    perf && $("scope").value === "all" ? "All test records" : "Record " + rid;
   $("record").disabled = perf && $("scope").value === "all";
   document.querySelector(".recordSelect i").hidden = $("record").disabled;
   $("record").hidden = $("record").disabled;
-  $("recordMeta").textContent =
-    perf && $("scope").value === "all"
-      ? `MIT-BIH · DS2 excluding 202 · ${fmt(totalScores[model].n)} beats`
-      : `MIT-BIH Arrhythmia Database  ·  ${fs} Hz  ·  ${fmt(rec.peaks.length)} beats`;
+  updateRecordMeta();
   drawAll();
 }
 function hideHover() {
@@ -288,7 +310,7 @@ function play() {
 function exportCsv() {
   const all = perf && $("scope").value === "all";
   const rows = [
-    "record,beat,sample,time_s,rr_before_ms,rr_after_ms,reference,random_forest,xgboost,svm,random_forest_context,xgboost_context,svm_two_stage,random_forest_two_stage,xgboost_two_stage",
+    "record,beat,sample,time_s,rr_before_ms,rr_after_ms,reference,random_forest,xgboost,svm,random_forest_context,xgboost_context,svm_two_stage,random_forest_two_stage,xgboost_two_stage,rf_s_specialist",
   ];
   for (const key of all ? ids : [rid]) {
     const r = records[key];
@@ -309,6 +331,7 @@ function exportCsv() {
           r.pred.svm_keep[i],
           r.pred.rf_keep[i],
           r.pred.xgb_keep[i],
+          r.pred.rf_specialist[i],
         ].join(","),
       ),
     );
@@ -326,6 +349,9 @@ function exportCsv() {
 }
 
 function setup() {
+  setupTheme();
+  setupFinder();
+  setupTableHints();
   // Some browsers retain form values after the page is reloaded.
   for (const key of ["scope", "rate", "labels"]) {
     const field = $(key);
@@ -387,8 +413,12 @@ function setup() {
   $("rate").onchange = (e) => {
     $("rateLabel").textContent = e.target.selectedOptions[0].text;
   };
-  $("viewerTab").onclick = () => setPage(false);
-  $("statsTab").onclick = () => setPage(true);
+  for (const tab of ["viewerTab", "statsTab"]) {
+    $(tab).onclick = () => {
+      setPage(tab === "statsTab");
+      window.scrollTo(0, 0);
+    };
+  }
   $("exportBtn").onclick = exportCsv;
   $("helpBtn").onclick = () => {
     stop();
@@ -412,16 +442,12 @@ function setup() {
         perf = false;
         loadRecord(id, idx);
         window.scrollTo(0, 0);
+        $("wave").focus({ preventScroll: true });
         return;
       }
     }
   };
-  document.addEventListener("click", (e) => {
-    const btn =
-      e.target.closest("button[data-model]") ||
-      e.target.closest("#modelTable tbody tr")?.querySelector("button[data-model]");
-    if (btn) chooseModel(btn.dataset.model);
-  });
+  document.addEventListener("click", selectModelRow);
   function hit(e) {
     const x = e.clientX - $("wave").getBoundingClientRect().left;
     const idx = nearest(
@@ -460,6 +486,7 @@ function setup() {
     if (
       perf ||
       $("help").open ||
+      $("finder").open ||
       e.ctrlKey ||
       e.altKey ||
       e.metaKey ||
@@ -489,17 +516,6 @@ function setup() {
       drawAll();
     }
   });
-  document.querySelectorAll("[data-example]").forEach((btn) => {
-    btn.onclick = () => {
-      model = btn.dataset.target;
-      $("model").value = model;
-      $("modelLabel").textContent = models[model];
-      perf = false;
-      loadRecord("200", Number(btn.dataset.example) - 1);
-      window.scrollTo(0, 0);
-    };
-  });
-  perf = true;
   loadRecord("200", 51);
 }
 try {
