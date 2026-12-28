@@ -1,5 +1,9 @@
 # ECG Explorer
 
+[Watch the 50-second demo](MLST_ECG_Demo.mp4) · [Read the project report](../report/MLST_ECG_Report.pdf#page=13) · [Build both viewers](../docs/README.md)
+
+The captioned video uses the original waveforms and saved predictions for beats 52, 295 and 444 in record 200. To inspect them interactively, use the shortcuts in [ECG Comparison](../s_preserving/README.md).
+
 Open **`ECG_Viewer.html`** in a browser. The file contains the ECG traces and predictions from the original Random Forest, XGBoost and SVM plus two updated tree models. It works offline without Python, a server or Jupyter. The HTML embeds recordings, so Git ignores it. To create it from a fresh checkout, follow the build steps below.
 
 ## Try it in a presentation

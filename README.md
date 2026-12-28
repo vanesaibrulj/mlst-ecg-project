@@ -1,10 +1,30 @@
 # ECG Arrhythmia Classification
 
+[**Read the 16-page project report**](report/MLST_ECG_Report.pdf) · [Watch the 50-second demo](demo/MLST_ECG_Demo.mp4) · [Find the source tables](report/README.md) · [Reproduce the project](docs/README.md)
+
 MLST Project 16 studies **how well a classifier recognises heartbeats from an ECG recording it has never seen**. We compare a majority-class baseline, logistic regression, Random Forest, SVM and XGBoost on the [MIT-BIH Arrhythmia Database](https://physionet.org/content/mitdb/1.0.0/).
 
 A Random Forest with the same settings scored **0.903 macro F1** when we split individual beats randomly and **0.484** when we held out entire recordings. One record accounted for 327 of the 331 fusion beats recognised under the random split. The [Random Forest report](report/report_sections_lamija.md) explains why the split matters.
 
 ![Recall by class under both validation protocols](report/figures/rf_split_by_class.png)
+
+## Findings on unseen patients
+
+We compared all methods on 47,527 beats from 21 patients after excluding record 202. The [matched baselines](report/matched_baselines.csv) use the same patients as all eight model variants. The two-stage forest keeps every original S prediction, including false alarms, while using recording context to choose among N, V and F.
+
+| Method | Accuracy | Macro F1 | S recall | V recall |
+|---|---:|---:|---:|---:|
+| Always N | 88.7% | 0.235 | 0.0% | 0.0% |
+| Logistic regression | 92.2% | 0.495 | 2.4% | 64.7% |
+| Original Random Forest | 86.8% | 0.538 | 68.3% | 90.9% |
+| Context Random Forest | 94.7% | 0.614 | 11.1% | 97.9% |
+| Two-stage Random Forest | 92.8% | 0.680 | 68.3% | 93.7% |
+| Two-stage SVM | 92.5% | 0.626 | 62.8% | 95.3% |
+| Two-stage XGBoost | 91.4% | 0.630 | 45.1% | 93.5% |
+
+The two-stage forest had the highest observed macro F1. It found 1,216 of 1,781 supraventricular beats but produced 2,328 false S calls. The context forest made the fewest total errors. See [all variants](s_preserving/comparison.csv) and [per-class results](s_preserving/by_class.csv).
+
+The project classifies previously annotated beats offline. Since earlier DS2 results motivated the follow-up models, the final comparison is exploratory. Confirming the ranking requires fresh patients. This is an educational prototype.
 
 ## Run locally
 
@@ -78,6 +98,6 @@ python s_preserving/build_comparison.py
 We retained 100,630 beats from 44 recordings. The four classes are **N** (normal and related), **S** (supraventricular ectopic), **V** (ventricular ectopic) and **F** (fusion). Macro F1 weights all four classes equally. Recall is the proportion of true beats of a class that the model recognises.
 
 - **DS1** contains 50,969 beats from 22 recordings. Notebook 03 chose depth 8 by mean macro F1 across four grouped folds. Its [confusion matrix](report/figures/rf_confusion_matrix.png) pools the predictions made when each record was held out. Notebook 04 holds depth fixed at 12 for both splits.
-- **DS2** contains 49,661 beats from 22 recordings. Records 201 and 202 belong to one person. Notebook 05 excludes 202, leaving 47,527 beats from 21 patients. Notebook 02 uses the full DS2. Compare models on the same patients and with the same scoring method before ranking them.
+- **DS2** contains 49,661 beats from 22 recordings. Records 201 and 202 belong to one person. Notebook 05 excludes 202, leaving 47,527 beats from 21 patients. Notebook 02 uses the full DS2. The [report checks](report/report_checks.py) rerun its baselines without 202 and measure the original forest’s reliance on waveform and timing features. Compare models on the same patients and with the same scoring method before ranking them.
 
 See the [data and baseline report](report/report_sections_vanesa.md), [Random Forest analysis](report/report_sections_lamija.md), [misclassified beats](report/figures/rf_misclassified_beats.png) and [fusion beat analysis](report/figures/rf_fusion_folds.png). The project uses reference annotations and the interval to the next beat, so it evaluates offline classification for coursework.
