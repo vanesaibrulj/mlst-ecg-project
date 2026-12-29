@@ -49,7 +49,7 @@
     </div>
     <div class="filters">
       <label class="picker" id="scopeWrap" hidden><i data-icon="stack"></i><span id="scopeLabel">All 21 records</span><i data-icon="down"></i>
-        <select id="scope" aria-label="Evaluation set"><option value="all">All 21 records</option><option value="one">Current record</option></select>
+        <select id="scope" aria-label="Evaluation set"><option value="all">All 21 records</option><option value="without232">Without 232</option><option value="one">Current record</option></select>
       </label>
       <label class="picker filterModel"><i data-icon="model"></i><span id="modelLabel"></span><i data-icon="down"></i>
         <select id="model" aria-label="Prediction model"></select>
@@ -148,7 +148,7 @@
   <noscript>Open this file in a browser with JavaScript enabled to explore the ECGs.</noscript>
 </main>
 <footer class="wrap"><span><i data-icon="book"></i>Educational use only · Offline recordings</span>
-  <span>Data from <a href="https://physionet.org/content/mitdb/1.0.0/" target="_blank" rel="noopener noreferrer">MIT-BIH Arrhythmia Database</a></span>
+  <span>Moody &amp; Mark · <a href="https://physionet.org/content/mitdb/1.0.0/" target="_blank" rel="noopener noreferrer">MIT-BIH 1.0.0</a> · <a href="https://opendatacommons.org/licenses/by/1-0/">ODC-By 1.0</a></span>
 </footer>
 <dialog id="finder" aria-labelledby="finderTitle">
   <div class="panelTitle">
@@ -177,6 +177,7 @@
     <div id="definitions"></div>
     <h3>Data and model scope</h3>
     <p id="scopeNote"></p>
+    <p>In Performance, choose <b>Without 232</b> to remove the recording with 1,381 of 1,781 S beats. The remaining 20 recordings contain 400 S beats. This changes the evaluation set and CSV export, leaving the trained models unchanged.</p>
     <p>The updated Random Forest and XGBoost models use 46 features that compare timing and waveform shape with other beats in the same recording. The original models and SVM use 43 features. All six use offline data, including the following beat interval. The viewer cannot detect new peaks or diagnose a condition.</p>
     <p><b>Random Forest · S specialist</b> combines a binary XGBoost classifier with the forest and a rhythm rule. It can add or remove S calls. Results vary across recordings, particularly 200, 222 and 232. Use Performance to compare the current recording with the full test set.</p>
     <p><b>Color theme</b> follows your system by default. Select Light or Dark to override it. The browser remembers the setting when local storage is available.</p>

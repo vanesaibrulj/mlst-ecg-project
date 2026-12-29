@@ -1,7 +1,7 @@
 "use strict";
 // The models have already run. No network or browser storage is required.
 const $ = (id) => document.getElementById(id);
-const { fs, records, classes, modelIds } = JSON.parse($("data").textContent);
+const { fs, records, classes, modelIds } = globalThis.ecgData || JSON.parse($("data").textContent);
 const ids = Object.keys(records);
 const models = {
   rf_specialist: "Random Forest · S specialist",
@@ -166,6 +166,29 @@ function specialistComparison(set, base, name) {
 
 const allScores = (set) => Object.fromEntries(Object.keys(models).map((m) => [m, score(set, m)]));
 const totalScores = allScores(ids);
+const without232 = ids.filter((id) => id !== "232");
+let reducedScores;
+
+function scopeRecords() {
+  if ($("scope").value === "one") return [rid];
+  return $("scope").value === "without232" ? without232 : ids;
+}
+
+function scopeMetrics() {
+  if ($("scope").value === "one") return recordScores;
+  if ($("scope").value === "without232") return (reducedScores ??= allScores(without232));
+  return totalScores;
+}
+
+function scopeTitle() {
+  if ($("scope").value === "one") return "Record " + rid;
+  return $("scope").value === "without232" ? "Without 232" : "All 21 records";
+}
+
+function scopeFile() {
+  return $("scope").value === "without232" ? "DS2_without_202_232" : "DS2_without_202";
+}
+
 let rid = "200",
   model = "rf_context",
   start = 0,
@@ -452,8 +475,8 @@ function showResult(note) {
 }
 function updateRecordMeta() {
   const parts =
-    perf && $("scope").value === "all"
-      ? ["MIT-BIH · DS2 without 202", `${ids.length} records`, `${fmt(totalScores[model].n)} beats`]
+    perf && $("scope").value !== "one"
+      ? ["MIT-BIH · DS2 without 202", `${scopeRecords().length} records`, `${fmt(scopeMetrics()[model].n)} beats`]
       : ["MIT-BIH Arrhythmia Database", `${fs} Hz`, `${fmt(rec.peaks.length)} beats`];
   $("recordMeta").innerHTML = parts.map((s) => `<span>${s}</span>`).join("");
 }

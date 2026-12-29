@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="272" height="54" viewBox="0 0 272 54">
+<defs><linearGradient id="a"><stop stop-color="#93dfff"/><stop offset="1" stop-color="#b8a7ff"/></linearGradient></defs>
+<rect rx="13" width="272" height="54" fill="url(#a)"/>
+<path d="M18 28h7l4-11 6 21 4-10h7M236 34l14-14m-12 0h12v12" stroke="#111a42" stroke-width="2.4" fill="none" stroke-linejoin="round"/>
+<text x="58" y="33" font-family="DejaVu Sans,Arial,sans-serif" font-size="17" font-weight="bold" fill="#111a42">Launch ECG lab</text></svg>

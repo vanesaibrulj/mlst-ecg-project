@@ -40,7 +40,7 @@ def encode_signal(adc):
     return base64.b64encode(raw).decode("ascii")
 
 
-def load_signal(folder, rid, beats):
+def read_record(folder, rid, labels):
     path = str(folder / rid)
     rec = wfdb.rdrecord(path, physical=False)
     ann = wfdb.rdann(path, "atr")
@@ -61,15 +61,9 @@ def load_signal(folder, rid, beats):
     k = np.array(keep)
     pos = peaks[k]
     truth = "".join(events[i][1] for i in keep)
-    if len(beats) != len(pos) or "".join(beats.label) != truth:
+    if len(labels) != len(pos) or "".join(labels) != truth:
         raise ValueError(f"Labels or beat count disagree with notebook 01 for record {rid}.")
-    waves = (adc[pos[:, None] + np.arange(-90, 144)] - base) / gain
     rr = np.column_stack((pos - peaks[k - 1], peaks[k + 1] - pos)) / FS
-    if not (
-        np.allclose(waves, beats[SIGNAL_COLUMNS], atol=0.00051, rtol=0)
-        and np.allclose(rr, beats[["rr_prev", "rr_next"]], atol=0.00051, rtol=0)
-    ):
-        raise ValueError(f"Signal timing differs from the processed data for {rid}.")
     return dict(
         samples=len(adc),
         gain=gain,
@@ -78,7 +72,19 @@ def load_signal(folder, rid, beats):
         peaks=pos.tolist(),
         truth=truth,
         rr=np.rint(rr * 1000).astype(int).tolist(),
-    )
+    ), adc, pos, rr
+
+
+def load_signal(folder, rid, beats):
+    data, adc, pos, rr = read_record(folder, rid, beats.label)
+    base, gain = data["baseline"], data["gain"]
+    waves = (adc[pos[:, None] + np.arange(-90, 144)] - base) / gain
+    if not (
+        np.allclose(waves, beats[SIGNAL_COLUMNS], atol=0.00051, rtol=0)
+        and np.allclose(rr, beats[["rr_prev", "rr_next"]], atol=0.00051, rtol=0)
+    ):
+        raise ValueError(f"Signal timing differs from the processed data for {rid}.")
+    return data
 
 
 def add_specialist(records, ids):
