@@ -519,6 +519,8 @@ function setup() {
 }
 try {
   setup();
+  if (records["200"].pred.rf_keep) setupPresentation();
+  else $("tourStart").hidden = true;
 } catch (err) {
   $("warning").hidden = false;
   $("warning").textContent =
