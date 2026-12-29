@@ -45,7 +45,7 @@
     <div>
       <h1><label class="recordSelect"><span id="recTitle">Record 200</span><i data-icon="down"></i>
         <select id="record" aria-label="Choose ECG record"></select></label></h1>
-      <p class="meta" id="recordMeta"></p>
+      <p class="meta" id="recordMeta"></p><button id="tourStart">▷ Presentation mode</button>
     </div>
     <div class="filters">
       <label class="picker" id="scopeWrap" hidden><i data-icon="stack"></i><span id="scopeLabel">All 21 records</span><i data-icon="down"></i>
@@ -150,6 +150,12 @@
 <footer class="wrap"><span><i data-icon="book"></i>Educational use only · Offline recordings</span>
   <span>Moody &amp; Mark · <a href="https://physionet.org/content/mitdb/1.0.0/" target="_blank" rel="noopener noreferrer">MIT-BIH 1.0.0</a> · <a href="https://opendatacommons.org/licenses/by/1-0/">ODC-By 1.0</a></span>
 </footer>
+<dialog id="tour" aria-labelledby="tourTitle">
+  <div class="tourBar"><b>ECG LAB　 /　 <span id="tourCount"></span></b><button id="tourExit">Exit ×</button></div>
+  <progress id="tourProgress" max="6" aria-label="Presentation progress"></progress>
+  <div id="tourBody" aria-live="polite"></div>
+  <div class="tourBar"><button id="tourBack">← Back</button><button id="tourAuto">Auto play</button><button id="tourNext">Next →</button></div>
+</dialog>
 <dialog id="finder" aria-labelledby="finderTitle">
   <div class="panelTitle">
     <h2 id="finderTitle"><i data-icon="find"></i>Find beat</h2>
