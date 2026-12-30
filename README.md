@@ -8,7 +8,36 @@ Vanesa Ibrulj · Lamija Imširović · Tajra Halilović<br><br>
 <a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/pulse.html"><img src="https://img.shields.io/badge/▶_PULSE-OPEN_INTERACTIVE_PRESENTATION-BDAAFF?style=for-the-badge&labelColor=251949" alt="Open Pulse presentation"></a>
 </p>
 
-[**Read the 29-page study**](report/MLST_Documentation.pdf) · [Watch the 54-second demo](report/MLST_Lab_Tour.mp4?raw=true) · [Compare models](#findings-on-unseen-patients) · [Run locally](#run-locally) · [Notebook guide](#notebook-guide)
+[**Read the 31-page study**](report/MLST_Documentation.pdf) · [Watch the 54-second demo](report/MLST_Lab_Tour.mp4?raw=true) · [Compare models](#findings-on-unseen-patients) · [Run locally](#run-locally) · [Notebook guide](#notebook-guide)
+
+## Analyze New ECG
+
+[**Open local analysis ↗**](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/analyze.html) · [Download the sample](demo/sample.csv?raw=true) · [Detector and classifier](demo/detect.js) · [Training and evaluation](demo/train_upload.py)
+
+Load the first minute of MIT-BIH record 200. The input contains **21,600 voltage samples and no labels**. The detector finds 87 peaks. The forest classifies 85 interior beats as 51 N, 2 S, 32 V and 0 F. These are predictions. Use **Next flagged beat** to inspect individual calls and **Export predictions** to save the table.
+
+| Comparison lab | Analyze New ECG |
+| --- | --- |
+| Uses annotated peak locations | Estimates locations from the waveform |
+| Reads nine saved prediction columns | Runs a separate 48-tree forest in the browser |
+| Compares predictions with human labels | Accepts an unlabelled recording and shows predictions only |
+
+Choose a one-column MLII CSV in millivolts at 360 Hz or select both files of a two-channel MIT-BIH format 212 recording (.hea and .dat). Use 10 seconds to 33 minutes. The browser cannot verify the lead or rate of a CSV. The analysis runs locally. Use de-identified research data only.
+
+**Performance on 21 records.** We matched 47,390 of 47,576 annotated peaks within 150 ms. The detector produced 99 unmatched peaks. The complete pipeline scored **0.419 macro F1** with missed and unmatched beats included. It identified only 3 of 387 fusion beats and 321 of 1,782 S beats. An unflagged trace cannot rule out an abnormality. See pages 30 and 31 for the evaluation protocol.
+
+<details><summary><b>Run the upload tests or rebuild the standalone analyzer</b></summary>
+
+From the repository root with Node 18+ and the project Python environment installed, run these commands.
+
+```bash
+node demo/test_upload.cjs
+python demo/build_upload.py ../ecg-web
+```
+
+Open `../ecg-web/analyze.html` locally. To repeat training in a separate checkout, run `python demo/train_upload.py data/raw` with the 43 required MIT-BIH records. This regenerates the browser forest and sample. Run `node demo/test_upload.cjs data/raw` to check the reference sample against the binary recording. The fixed prediction counts test the shipped model and can change after retraining with different library versions.
+
+</details>
 
 ## 01　The question
 
