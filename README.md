@@ -1,14 +1,18 @@
 [![ECG Arrhythmia Classification · MIT-BIH record 200](demo/heartbeat.svg)](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site)
 
 <p align="center">
-<a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site"><img src="demo/open.svg" width="330" alt="Launch the interactive ECG lab"></a><br>
+<a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/?theme=dark"><img src="demo/open.svg" width="330" alt="Launch the interactive ECG lab"></a><br>
 <strong>47,527 beats · 21 patients · 9 model variants</strong><br>
-ETF Sarajevo · MLST · Project 16
+ETF Sarajevo · MLST · Project 16<br>
+Vanesa Ibrulj · Lamija Imširović · Tajra Halilović<br><br>
+<a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/pulse.html"><img src="https://img.shields.io/badge/▶_PULSE-OPEN_INTERACTIVE_PRESENTATION-BDAAFF?style=for-the-badge&labelColor=251949" alt="Open Pulse presentation"></a>
 </p>
 
 [**Read the 29-page study**](report/MLST_Documentation.pdf) · [Watch the 54-second demo](report/MLST_Lab_Tour.mp4?raw=true) · [Compare models](#findings-on-unseen-patients) · [Run locally](#run-locally) · [Notebook guide](#notebook-guide)
 
-## Can the model recognise a new patient?
+## 01　The question
+
+**Can we classify beats from an unseen patient?**
 
 An always-N classifier reaches **88.7% accuracy** and misses every S, V and F beat. We follow one beat through the classifier and then change who appears in the test set.
 
@@ -18,7 +22,35 @@ A Random Forest with the same settings scored **0.903 macro F1** when we split i
 
 ![Recall by class under both validation protocols](report/figures/rf_split_by_class.png)
 
-## Inspect a prediction
+## 02　Follow one heartbeat
+
+[**Open Pulse in your browser**](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/pulse.html) · [Open the dark ECG lab](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/?theme=dark) · [Meet the team](#team)
+
+Pulse has eight chapters. Use **Next**, the right arrow or a presentation remote to reveal each explanation and advance. Choose **Results** to see the patient sensitivity check or **Product** to open the lab.
+
+The trace shows voltage over time on the modified lead II channel (MLII). A reference annotation tells us where to centre the window. The model receives waveform and timing features. We keep the reference class for scoring.
+
+| Record 200 | Reference | First decision | Second decision | What changed |
+| --- | --- | --- | --- | --- |
+| Beat 52 | V | SVM · N | Two-stage SVM · V | Recovered a ventricular beat |
+| Beat 444 | N | Two-stage RF · S | Specialist · N | Removed a false alarm |
+| Beat 295 | S | Two-stage RF · S | Specialist · N | Missed a real S beat |
+
+<details>
+<summary><b>Reproduce the three decisions from the repository root</b></summary>
+
+```python
+from demo.audit import read_predictions
+
+beats = read_predictions()
+cases = beats.loc[beats.record.eq("200")].set_index("beat")
+print(cases.loc[[52, 444, 295], ["reference", "svm", "svm_keep", "rf_keep", "rf_specialist"]])
+```
+
+The [audit](demo/audit.py) checks that record, beat number and reference agree before joining the two prediction files. This prevents a shifted row from making a correct prediction look wrong.
+
+</details>
+
 
 [![ECG Comparison showing beat 52 in record 200 and all nine predictions](demo/preview.jpg)](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site)
 
@@ -70,7 +102,30 @@ The [S specialist](s_specialist/README.md) adds a binary XGBoost classifier and 
 
 The project classifies previously annotated beats offline. Since earlier DS2 results motivated the follow-up models, the final comparison is exploratory. Confirming the ranking requires fresh patients. This is an educational prototype.
 
-## What changes without record 232?
+## 03　Which beats did the specialist miss?
+
+Each row contains one reference class. Follow a row across to see how the model labelled those beats. **Bold counts** mark correct classifications.
+
+| Reference ↓ / Prediction → | N | S | V | F | Recall |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| N · Normal and related | **40,839** | 1,118 | 174 | 28 | 96.9% |
+| S · Supraventricular | 54 | **1,701** | 26 | 0 | 95.5% |
+| V · Ventricular | 22 | 48 | **3,120** | 10 | 97.5% |
+| F · Fusion | 213 | 1 | 75 | **98** | 25.3% |
+
+The specialist caught 1,701 of 1,781 S beats. Of the 2,868 calls it marked S, only 1,701 were correct. That explains how **95.5% recall** can coexist with **59.3% precision**. Fusion remains the largest weakness by recall.
+
+```python
+import pandas as pd
+
+data = pd.read_csv("s_specialist/predictions.csv", dtype={"record": str})
+labels = list("NSVF")
+counts = pd.crosstab(data.reference, data.rf_specialist).loc[labels, labels]
+print(counts)
+print(counts.div(counts.sum(axis=1), axis=0).round(3))
+```
+
+### What changes without record 232?
 
 Record 232 supplies **1,381 of the 1,781 S beats** in the matched test set. Removing it changes which model leads on macro F1.
 
@@ -82,6 +137,22 @@ Record 232 supplies **1,381 of the 1,781 S beats** in the matched test set. Remo
 On the remaining 20 records the specialist still improves macro F1 over the two-stage forest (0.663 vs 0.623), despite detecting 14 fewer S beats. Comparing just those two methods tells a different story from ranking all nine.
 
 The [audit](demo/audit.py) draws 21 recordings with replacement 5,000 times (seed 42). Each pair of models sees the same draw. We sum the confusion matrices before calculating each score, so longer recordings contribute more beats. The central 95% of **specialist minus two-stage RF** differences spans **+0.012 to +0.119 macro F1** and **−18.2 to +34.6 percentage points of S recall**. The latter range includes declines and improvements. These exploratory intervals describe sampling variation across this small cohort. They cannot account for model choices informed by previous test results.
+
+## 04　From signal to code
+
+| Feature | Construction | Reason |
+| --- | --- | --- |
+| 39 waveform values | Centre 234 samples and average blocks of six | Preserve beat shape at lower resolution |
+| 2 RR intervals | Measure time from the previous peak and to the next | Capture local rhythm |
+| 2 relative intervals | Divide by the recent mean interval | Compare timing across different resting rates |
+
+[Feature implementation](notebooks/random_forest_features.py) · [Inspect the split audit](notebooks/08_methodology_audit.ipynb)
+
+| How much signal overlaps? | How does the score change? |
+| --- | --- |
+| ![Overlapping DS1 windows](report/figures/methodology_overlap.png) | ![Three DS1 split protocols](report/figures/methodology_split_control.png) |
+
+Removing overlapping windows still leaves a macro F1 of 0.842 when the same patients appear in training and validation. The grouped score of 0.484 shows why patient identity matters even after the purge.
 
 ## Verify the implementation
 
@@ -183,6 +254,14 @@ We retained 100,630 beats from 44 recordings. The four classes are **N** (normal
 - **DS2** contains 49,661 beats from 22 recordings. Records 201 and 202 belong to one person. Notebook 05 excludes 202, leaving 47,527 beats from 21 patients. Notebook 02 uses the full DS2. The [report checks](report/report_checks.py) rerun its baselines without 202 and measure the original forest’s reliance on waveform and timing features. Compare models on the same patients and with the same scoring method before ranking them.
 
 See the [data and baseline report](report/report_sections_vanesa.md), [Random Forest analysis](report/report_sections_lamija.md), [misclassified beats](report/figures/rf_misclassified_beats.png) and [fusion beat analysis](report/figures/rf_fusion_folds.png). The project uses reference annotations and the interval to the next beat, so it evaluates offline classification for coursework.
+
+## Team
+
+| Contributor | Project work | Start here |
+| --- | --- | --- |
+| **Vanesa Ibrulj** | MIT-BIH acquisition, beat extraction, class mapping and baselines | [Data processing](notebooks/01_data_processing.ipynb) · [Baseline](notebooks/02_baseline.ipynb) |
+| **Lamija Imširović** | Random Forest, split comparison and initial error analysis | [Forest](notebooks/03_random_forest.ipynb) · [Split experiment](notebooks/04_split_comparison.ipynb) |
+| **Tajra Halilović** | SVM, XGBoost and methodology audit | [SVM](notebooks/06_svm.ipynb) · [Boosting](notebooks/07_xgboost.ipynb) · [Audit](notebooks/08_methodology_audit.ipynb) |
 
 ## Data credit
 
