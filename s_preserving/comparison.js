@@ -87,7 +87,7 @@ function compareVersions(set) {
   const key = model.endsWith("_context") ? model : family + "_keep";
   let fixed = 0,
     introduced = 0;
-  for (const id of $("scope").value === "all" ? ids : [rid]) {
+  for (const id of scopeRecords()) {
     const { truth, pred } = records[id];
     for (let i = 0; i < truth.length; i++) {
       const before = pred[family][i] === truth[i],
@@ -119,12 +119,11 @@ function compareVersions(set) {
   note.innerHTML = `<strong>${title}</strong> corrected ${fmt(fixed)} original ${fixed === 1 ? "error" : "errors"} and introduced ${fmt(introduced)} new ${introduced === 1 ? "one" : "ones"}. ${details} ${loss.join(" ")}`;
 }
 function renderStats() {
-  const aggregated = $("scope").value === "all";
-  const set = aggregated ? totalScores : recordScores,
+  const set = scopeMetrics(),
     s = set[model];
-  $("scopeLabel").textContent = aggregated ? "All 21 records" : "Record " + rid;
+  $("scopeLabel").textContent = scopeTitle();
   $("evalHint").textContent =
-    `${fmt(s.n)} beats · ${aggregated ? "All 21 records" : "Record " + rid}`;
+    `${fmt(s.n)} beats · ${scopeTitle()}`;
   compareVersions(set);
   showSupraventricularCounts(s);
   $("summary").innerHTML = [
@@ -211,8 +210,8 @@ function setPage(showStats) {
     $(id).setAttribute("aria-pressed", active);
   }
   $("recTitle").textContent =
-    perf && $("scope").value === "all" ? "All test records" : "Record " + rid;
-  $("record").disabled = perf && $("scope").value === "all";
+    perf ? scopeTitle() : "Record " + rid;
+  $("record").disabled = perf && $("scope").value !== "one";
   document.querySelector(".recordSelect i").hidden = $("record").disabled;
   $("record").hidden = $("record").disabled;
   updateRecordMeta();
@@ -308,11 +307,11 @@ function play() {
   frame = requestAnimationFrame(tick);
 }
 function exportCsv() {
-  const all = perf && $("scope").value === "all";
+  const all = perf && $("scope").value !== "one";
   const rows = [
     "record,beat,sample,time_s,rr_before_ms,rr_after_ms,reference,random_forest,xgboost,svm,random_forest_context,xgboost_context,svm_two_stage,random_forest_two_stage,xgboost_two_stage,rf_s_specialist",
   ];
-  for (const key of all ? ids : [rid]) {
+  for (const key of all ? scopeRecords() : [rid]) {
     const r = records[key];
     r.peaks.forEach((p, i) =>
       rows.push(
@@ -341,7 +340,7 @@ function exportCsv() {
   );
   const anchor = document.createElement("a");
   anchor.href = file;
-  anchor.download = "MLST_ECG_comparison_" + (all ? "DS2_without_202" : "record_" + rid) + ".csv";
+  anchor.download = "MLST_ECG_comparison_" + (all ? scopeFile() : "record_" + rid) + ".csv";
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
@@ -435,7 +434,7 @@ function setup() {
     const cell = e.target.closest("button[data-pair]");
     if (!cell || cell.disabled) return;
     const [ref, pred] = cell.dataset.pair;
-    for (const id of $("scope").value === "all" ? ids : [rid]) {
+    for (const id of scopeRecords()) {
       const r = records[id];
       const idx = r.peaks.findIndex((_, i) => r.truth[i] === ref && r.pred[model][i] === pred);
       if (idx >= 0) {
@@ -520,6 +519,8 @@ function setup() {
 }
 try {
   setup();
+  if (records["200"].pred.rf_keep) setupPresentation();
+  else $("tourStart").hidden = true;
 } catch (err) {
   $("warning").hidden = false;
   $("warning").textContent =

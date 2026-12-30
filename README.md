@@ -1,6 +1,16 @@
-# ECG Arrhythmia Classification
+[![ECG Arrhythmia Classification · MIT-BIH record 200](demo/heartbeat.svg)](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site)
 
-[**Read the 20-page project report**](report/MLST_ECG_Report.pdf) · [Watch the 50-second demo](demo/MLST_ECG_Demo.mp4) · [Find the source tables](report/README.md) · [Reproduce the project](docs/README.md)
+<p align="center">
+<a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site"><img src="demo/open.svg" width="330" alt="Launch the interactive ECG lab"></a><br>
+<strong>47,527 beats · 21 patients · 9 model variants</strong><br>
+ETF Sarajevo · MLST · Project 16
+</p>
+
+[**Read the 29-page study**](report/MLST_Documentation.pdf) · [Watch the 54-second demo](report/MLST_Lab_Tour.mp4?raw=true) · [Compare models](#findings-on-unseen-patients) · [Run locally](#run-locally) · [Notebook guide](#notebook-guide)
+
+## Can the model recognise a new patient?
+
+An always-N classifier reaches **88.7% accuracy** and misses every S, V and F beat. We follow one beat through the classifier and then change who appears in the test set.
 
 MLST Project 16 studies **how well a classifier recognises heartbeats from an ECG recording it has never seen**. We compare a majority-class baseline, logistic regression, Random Forest, SVM and XGBoost on the [MIT-BIH Arrhythmia Database](https://physionet.org/content/mitdb/1.0.0/).
 
@@ -8,7 +18,34 @@ A Random Forest with the same settings scored **0.903 macro F1** when we split i
 
 ![Recall by class under both validation protocols](report/figures/rf_split_by_class.png)
 
+## Inspect a prediction
+
+[![ECG Comparison showing beat 52 in record 200 and all nine predictions](demo/preview.jpg)](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site)
+
+Choose **Presentation mode** for a six-step tour with arrow keys or automatic playback. For a hands-on comparison, try these steps.
+
+1. Start on **record 200, beat 52**. The reference is V. Original SVM predicts N. Select the two-stage SVM prediction to see where the models disagree.
+2. Choose **Next error** or press **E**. Compare the waveform, reference label and both RR intervals.
+3. Select **Random Forest · S specialist**, then **Performance → Without 232**. Compare S recall and precision with **All 21 records**. Select a non-zero confusion matrix cell to inspect an example. Export CSV uses the current evaluation set in Performance.
+
+The public lab loads about 19 MB of signal and prediction data on first use. The browser displays saved decisions. It runs no model training and requires no account. The [offline version](#two-stage-comparison) works without a network connection once built.
+
+<details>
+<summary><b>How do SVM and XGBoost settings affect validation?</b></summary>
+
+Both searches hold out entire DS1 recordings. The bars show mean macro F1 across four folds. Variation across folds matters when the leading scores are close.
+
+| [SVM](notebooks/06_svm.ipynb) | [XGBoost](notebooks/07_xgboost.ipynb) |
+| --- | --- |
+| ![SVM grouped validation](report/figures/svm_cv_comparison.png) | ![XGBoost grouped validation](report/figures/xgboost_cv_comparison.png) |
+| RBF · C = 10 · balanced weights | 150 trees · depth 3 · inverse-frequency weights |
+
+</details>
+
 ## Findings on unseen patients
+
+![Macro F1 with and without record 232](report/record_effect.svg)
+
 
 We compared all methods on 47,527 beats from 21 patients after excluding record 202. The [matched baselines](report/matched_baselines.csv) use the same patients as all nine model variants in the PDF. The two-stage forest keeps every original S prediction, including false alarms, while using recording context to choose among N, V and F.
 
@@ -16,18 +53,50 @@ We compared all methods on 47,527 beats from 21 patients after excluding record 
 |---|---:|---:|---:|---:|
 | Always N | 88.7% | 0.235 | 0.0% | 0.0% |
 | Logistic regression | 92.2% | 0.495 | 2.4% | 64.7% |
+| Logistic regression, balanced | 67.6% | 0.397 | 25.9% | 67.4% |
+| Original SVM | 78.1% | 0.492 | 62.8% | 89.8% |
+| Two-stage SVM | 92.5% | 0.626 | 62.8% | 95.2% |
+| Original XGBoost | 81.6% | 0.516 | 45.1% | 89.9% |
+| Context XGBoost | 93.8% | 0.601 | 14.1% | 97.5% |
+| Two-stage XGBoost | 91.4% | 0.630 | 45.1% | 93.5% |
 | Original Random Forest | 86.8% | 0.538 | 68.3% | 90.9% |
 | Context Random Forest | 94.7% | 0.614 | 11.1% | 97.9% |
 | Two-stage Random Forest | 92.8% | 0.680 | 68.3% | 93.7% |
-| Random Forest + S specialist | 96.3% | 0.758 | 95.5% | 97.5% |
-| Two-stage SVM | 92.5% | 0.626 | 62.8% | 95.3% |
-| Two-stage XGBoost | 91.4% | 0.630 | 45.1% | 93.5% |
+| **Random Forest + S specialist** | **96.3%** | **0.758** | **95.5%** | 97.5% |
 
-Among the first eight variants, the two-stage forest had the highest observed macro F1. It found 1,216 of 1,781 supraventricular beats but produced 2,328 false S calls. The context forest made the fewest total errors. See [the original eight variants](s_preserving/comparison.csv) and [per-class results](s_preserving/by_class.csv).
+Among the first eight variants, the two-stage forest had the highest observed macro F1. It found 1,216 of 1,781 supraventricular beats but produced 2,328 false S calls. The context forest made the fewest total errors among those eight. See [the original eight variants](s_preserving/comparison.csv) and [per-class results](s_preserving/by_class.csv).
 
 The [S specialist](s_specialist/README.md) adds a binary XGBoost classifier and a recording-level rhythm rule. Compared with the two-stage forest, S precision rose from **34.3% to 59.3%** and false S calls fell from 2,328 to 1,167. The gain in recall depends heavily on record 232. Across the other 20 records, S recall fell from 84.25% to 80.75%. The [per-record results](s_specialist/by_record.csv) show the trade-off. [Pages 13-15 of the report](report/MLST_ECG_Report.pdf#page=13) explain the thresholds and the role of the rhythm rule.
 
 The project classifies previously annotated beats offline. Since earlier DS2 results motivated the follow-up models, the final comparison is exploratory. Confirming the ranking requires fresh patients. This is an educational prototype.
+
+## What changes without record 232?
+
+Record 232 supplies **1,381 of the 1,781 S beats** in the matched test set. Removing it changes which model leads on macro F1.
+
+| Evaluation set | S hits, two-stage RF | S hits, specialist | Specialist S precision | Highest macro F1 |
+|---|---:|---:|---:|---|
+| 21 records · 47,527 beats | 1,216 / 1,781 | 1,701 / 1,781 | 59.3% | Specialist · 0.758 |
+| 20 records · 45,749 beats | 337 / 400 | 323 / 400 | 22.3% | Context RF · 0.677 |
+
+On the remaining 20 records the specialist still improves macro F1 over the two-stage forest (0.663 vs 0.623), despite detecting 14 fewer S beats. Comparing just those two methods tells a different story from ranking all nine.
+
+The [audit](demo/audit.py) draws 21 recordings with replacement 5,000 times (seed 42). Each pair of models sees the same draw. We sum the confusion matrices before calculating each score, so longer recordings contribute more beats. The central 95% of **specialist minus two-stage RF** differences spans **+0.012 to +0.119 macro F1** and **−18.2 to +34.6 percentage points of S recall**. The latter range includes declines and improvements. These exploratory intervals describe sampling variation across this small cohort. They cannot account for model choices informed by previous test results.
+
+## Verify the implementation
+
+Run these checks from the repository root after installing the dependencies below. The audit reads the two saved prediction files without downloading waveforms or retraining models.
+
+```bash
+python demo/test_audit.py
+python demo/audit.py
+node demo/test_theme.cjs
+```
+
+- [Prediction checks](demo/audit.py) require matching row keys, complete beat sequences, the expected test records, valid class labels and unchanged S decisions in all three two-stage models.
+- [Signal preparation](demo/build_viewer.py) keeps Q events until both RR intervals are computed. The web build checks reference labels and counts against the MLII annotations. The offline build also checks waveform samples and timing against the processed CSV.
+- [Shared browser code](demo/signal.js) decodes the signal and computes metrics for the selected records. Macro F1 averages N, S, V and F with zero for an absent class with no predictions. Recall is undefined for a class with no reference beats.
+- After notebook 01, build the [public viewer](demo/build_web.py) in a fresh folder with `python demo/build_web.py --out ../ecg-web`. Serve that folder with `python -m http.server 8000 --bind 127.0.0.1 --directory ../ecg-web` and visit [localhost](http://127.0.0.1:8000). The two pages share one signal file.
 
 ## Run locally
 
@@ -40,12 +109,20 @@ python -m pip install -r requirements.txt
 python -m jupyterlab
 ```
 
+On Windows PowerShell, use the virtual environment directly.
+
+```powershell
+py -3.12 -m venv ..\mlst-venv
+..\mlst-venv\Scripts\python.exe -m pip install -r requirements.txt
+..\mlst-venv\Scripts\python.exe -m jupyterlab
+```
+
 The [requirements file](requirements.txt) lists the versions used for this run, including scikit-learn 1.8.0, XGBoost 3.4.1, WFDB and ipywidgets. On macOS, XGBoost needs an OpenMP runtime for the same processor architecture as Python. If the import reports a missing `libomp.dylib`, install the matching runtime with `brew install libomp` and restart the kernel.
 
 1. Open [01_data_processing.ipynb](notebooks/01_data_processing.ipynb) in JupyterLab and run all cells. The first run downloads the recordings from PhysioNet and creates `data/raw/` and `data/processed/beats.csv`. Git ignores both directories.
 2. For the Random Forest experiments, run **03** and **04**. They use the same [feature code](notebooks/random_forest_features.py) and can run independently after **01**.
 3. For the [standalone ECG viewer](#ecg-explorer), follow the steps below. For the notebook version, open **09** and run all cells. Use the record, start time and duration controls near the end. Both **05** and **09** load [the saved XGBoost model](models/xgboost_ds1.json). To train it again, run **07** before **05** and **09**.
-4. When working locally, skip the first cell of **06**, **07** and **08** if it imports `google.colab`. The next code cell finds the project directory. In Colab, change the Drive path in the setup cell to your copy of the project.
+4. Run **06**, **07** and **08** from the first cell. Their Drive setup only runs in Colab. In Colab, change the Drive path in the setup cell to your copy of the project.
 
 Open the notebooks inside `notebooks/` and select the kernel from the environment above. Training notebooks write models to `models/`. Running the analysis again updates the corresponding CSV files and figures in `report/`.
 
@@ -106,3 +183,7 @@ We retained 100,630 beats from 44 recordings. The four classes are **N** (normal
 - **DS2** contains 49,661 beats from 22 recordings. Records 201 and 202 belong to one person. Notebook 05 excludes 202, leaving 47,527 beats from 21 patients. Notebook 02 uses the full DS2. The [report checks](report/report_checks.py) rerun its baselines without 202 and measure the original forest’s reliance on waveform and timing features. Compare models on the same patients and with the same scoring method before ranking them.
 
 See the [data and baseline report](report/report_sections_vanesa.md), [Random Forest analysis](report/report_sections_lamija.md), [misclassified beats](report/figures/rf_misclassified_beats.png) and [fusion beat analysis](report/figures/rf_fusion_folds.png). The project uses reference annotations and the interval to the next beat, so it evaluates offline classification for coursework.
+
+## Data credit
+
+The banner shows reference annotations over a three-second segment of record 200. The online viewers use the same source recordings. Moody, G. B. & Mark, R. G. (2005). [MIT-BIH Arrhythmia Database, version 1.0.0](https://doi.org/10.13026/C2F305). PhysioNet · [ODC Attribution License 1.0](https://opendatacommons.org/licenses/by/1-0/).

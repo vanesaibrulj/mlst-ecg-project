@@ -1,7 +1,7 @@
 "use strict";
 // The models have already run. No network or browser storage is required.
 const $ = (id) => document.getElementById(id);
-const { fs, records, classes, modelIds } = JSON.parse($("data").textContent);
+const { fs, records, classes, modelIds } = globalThis.ecgData || JSON.parse($("data").textContent);
 const ids = Object.keys(records);
 const models = {
   rf_specialist: "Random Forest · S specialist",
@@ -166,6 +166,29 @@ function specialistComparison(set, base, name) {
 
 const allScores = (set) => Object.fromEntries(Object.keys(models).map((m) => [m, score(set, m)]));
 const totalScores = allScores(ids);
+const without232 = ids.filter((id) => id !== "232");
+let reducedScores;
+
+function scopeRecords() {
+  if ($("scope").value === "one") return [rid];
+  return $("scope").value === "without232" ? without232 : ids;
+}
+
+function scopeMetrics() {
+  if ($("scope").value === "one") return recordScores;
+  if ($("scope").value === "without232") return (reducedScores ??= allScores(without232));
+  return totalScores;
+}
+
+function scopeTitle() {
+  if ($("scope").value === "one") return "Record " + rid;
+  return $("scope").value === "without232" ? "Without 232" : "All 21 records";
+}
+
+function scopeFile() {
+  return $("scope").value === "without232" ? "DS2_without_202_232" : "DS2_without_202";
+}
+
 let rid = "200",
   model = "rf_context",
   start = 0,
@@ -452,8 +475,8 @@ function showResult(note) {
 }
 function updateRecordMeta() {
   const parts =
-    perf && $("scope").value === "all"
-      ? ["MIT-BIH · DS2 without 202", `${ids.length} records`, `${fmt(totalScores[model].n)} beats`]
+    perf && $("scope").value !== "one"
+      ? ["MIT-BIH · DS2 without 202", `${scopeRecords().length} records`, `${fmt(scopeMetrics()[model].n)} beats`]
       : ["MIT-BIH Arrhythmia Database", `${fs} Hz`, `${fmt(rec.peaks.length)} beats`];
   $("recordMeta").innerHTML = parts.map((s) => `<span>${s}</span>`).join("");
 }
@@ -533,4 +556,109 @@ function setupTableHints() {
     new ResizeObserver(update).observe(wrap);
     new MutationObserver(update).observe(wrap, { childList: true });
   }
+}
+function setupPresentation() {
+  const panel = $("tour");
+  const names = {...models, rf_keep:"RF · two-stage", svm_keep:"SVM · two-stage"};
+  let ownsScreen = false;
+  const cases = [
+    ["200", 52, "svm", "svm_keep", "A ventricular beat the SVM missed",
+      "The original SVM chose N. The second stage used recording context and correctly chose V."],
+    ["200", 444, "rf_keep", "rf_specialist", "The specialist removes a false alarm",
+      "The two-stage forest called this normal beat S. The specialist rejected that call."],
+    ["200", 295, "rf_keep", "rf_specialist", "The same rule misses a real S beat",
+      "Here the first S call was correct. Rejecting it cost one true detection."],
+    ["232", 37, "rf_keep", "rf_specialist", "One record changes the picture",
+      "The specialist detected 1,378 of 1,381 S beats in record 232. This example was one of them."],
+  ];
+  let step = 0, timer, previousFocus;
+  function strip(id, beat) {
+    const record = records[id], p = record.peaks[beat - 1], wave = signal(record);
+    const points = [];
+    for (let i = -900; i <= 900; i++) {
+      points.push(((i + 900) * 2/3).toFixed(2) + "," + (128 - 46 * wave[p+i]).toFixed(2));
+    }
+    return `<svg viewBox="0 0 1200 256" role="img" aria-label="Five seconds of ECG, selected beat at centre">
+      <path d="M600 0V256" stroke="#ffc975" stroke-dasharray="6 5" stroke-width="2"/>
+      <polyline points="${points.join(" ")}" fill="none" stroke="#b3ddff" stroke-width="2.4" stroke-linejoin="round"/>
+      <circle cx="600" cy="${128-46*wave[p]}" r="6" fill="#ffc975"/>
+    </svg>`;
+  }
+  function scene(i) {
+    step = i;
+    $("tourBack").disabled = !step;
+    $("tourNext").textContent = step === 5 ? "Replay" : "Next →";
+    $("tourCount").textContent = "0" + (i+1) + " / 06";
+    $("tourProgress").value = i+1;
+    let title, note, meta, graphic;
+    if (step < cases.length) {
+      const [id, beat, a, b, heading, explanation] = cases[step];
+      const r = records[id], k = beat - 1;
+      title = heading;
+      note = explanation;
+      meta = `RECORD ${id}　 /　 BEAT ${beat}　 /　 ${time(r.peaks[k],true)}　 /　 MLII　 360 Hz`;
+      const label = (name, value) => `<div>${name} <strong style="color:${value===r.truth[k]?"#9ddfff":"#ffacc8"}">${value}</strong></div>`;
+      graphic = strip(id, beat) + '<div class="tourLabels">' +
+        label("Reference",r.truth[k]) + label(names[a].replace("Random Forest","RF"),r.pred[a][k]) +
+        label(names[b].replace("Random Forest","RF"),r.pred[b][k]) + '</div>';
+    } else {
+      const all = step === 4;
+      const set = Object.fromEntries(["rf_keep","rf_specialist"].map(key => [key,score(all ? ids : without232,key)]));
+      const s = classes.indexOf("S");
+      meta = all ? "21 RECORDS　 /　 47,527 BEATS" : "20 RECORDS　 /　 45,749 BEATS";
+      title = all ? "S recall rises across the full test set" : "Without record 232, the gain reverses";
+      note = all ? "One patient contributes 1,381 of 1,781 S beats. What happens when we leave this recording out?" :
+        "The specialist finds 14 fewer S beats in the other 20 recordings. We need new patients to confirm the result.";
+      graphic = ["rf_keep","rf_specialist"].map(key => {
+        const m = set[key], rate = m.metrics[s].recall*100;
+        return `<div class="tourRow">${names[key]} <b>${rate.toFixed(2)}%</b>
+          <div><div style="width:${rate}%"></div></div>
+          ${fmt(m.cm[s][s])} of ${fmt(m.metrics[s].count)} S beats detected</div>`;
+      }).join("");
+    }
+    $("tourBody").innerHTML = `<small>${meta}</small><h2 id="tourTitle">${title}</h2>${graphic}<p>${note}</p>`;
+    panel.scrollTop = 0;
+  }
+  function pause() {
+    clearInterval(timer);
+    timer = null;
+    $("tourAuto").textContent = "Auto play";
+  }
+  function move(delta) {
+    pause();
+    scene(Math.max(0, (step + delta) % 6));
+  }
+  $("tourStart").onclick = () => {
+    stop();
+    previousFocus = document.activeElement;
+    panel.showModal();
+    scene(0);
+    $("tourNext").focus({preventScroll:true});
+    ownsScreen = !document.fullscreenElement;
+    if (ownsScreen) document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+  $("tourBack").onclick = () => move(-1);
+  $("tourNext").onclick = () => move(1);
+  $("tourAuto").onclick = () => {
+    if (timer) return pause();
+    if (step === 5) scene(0);
+    $("tourAuto").textContent = "Pause";
+    timer = setInterval(() => {
+      scene(step+1);
+      if (step === 5) pause();
+    }, 8500);
+  };
+  $("tourExit").onclick = () => panel.close();
+  panel.onclose = () => {
+    pause();
+    if (ownsScreen && document.fullscreenElement === document.documentElement) document.exitFullscreen().catch(() => {});
+    previousFocus?.focus();
+  };
+  panel.onkeydown = e => {
+    e.stopPropagation();
+    if (["ArrowRight","ArrowLeft"].includes(e.key)) {
+      e.preventDefault();
+      move(e.key === "ArrowRight" ? 1 : -1);
+    }
+  };
 }

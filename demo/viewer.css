@@ -44,15 +44,15 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #0c1020;
-  --surface: #161d32;
+  --page: #070b19;
+  --surface: #101829;
   --ink: #f0f3ff;
   --muted: #b4bfdf;
-  --edge: #313c59;
+  --edge: #293651;
   --control: #45517a;
-  --soft: #202943;
+  --soft: #18243e;
   --pale: #28335a;
-  --accent: #a8b3ff;
+  --accent: #a4b6ff;
   --dark: #c6ceff;
   --on-accent: #101735;
   --berry: #ffadc9;
@@ -60,7 +60,7 @@
   --alert-border: #794264;
   --alert-hover: #522a47;
   --hover: #3a4572;
-  --shadow: 0 4px 16px #04081430;
+  --shadow: inset 0 1px #ffffff08, 0 12px 32px #0106134d;
   --table-edge: #303954;
   --n: #b3c1ff;
   --n-bg: #303d70;
@@ -70,9 +70,9 @@
   --v-bg: #482c62;
   --f: #89dcff;
   --f-bg: #153e58;
-  --trace: #d5deff;
-  --major: #374667;
-  --minor: #232d46;
+  --trace: #c8e4ff;
+  --major: #314466;
+  --minor: #1a2942;
   --zero: #56658c;
   --axis: #97a8d4;
   --overview: #899de3;
@@ -1686,3 +1686,75 @@ pre {
     transition: none;
   }
 }
+body {
+  background-image: radial-gradient(ellipse at 15% 0%, #737cff12, transparent 55%);
+  background-attachment: fixed;
+}
+:root[data-theme="dark"] body {
+  background-image: radial-gradient(ellipse at 12% 0%, #4358dd29, transparent 55%),
+                    radial-gradient(ellipse at 98% 60%, #385cb21c, transparent 52%);
+}
+header {
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  backdrop-filter: blur(20px);
+}
+.logo {
+  background: linear-gradient(135deg, #4653ca, #7561e6);
+  color: #fff;
+  box-shadow: 0 4px 16px #5964dd39;
+}
+:root[data-theme="dark"] .logo,
+:root[data-theme="dark"] .primary,
+:root[data-theme="dark"] #play {
+  background: linear-gradient(115deg, #8ed9ff, #abb5ff 65%, #c3abff);
+  color: #0a1232;
+  border-color: #b9cdff;
+  box-shadow: 0 0 22px #749aff26;
+}
+:root[data-theme="dark"] :is(.primary, #play):hover {
+  filter: brightness(1.12);
+}
+.wavePanel {
+  background-image: linear-gradient(105deg, #7588ff0c, transparent 55%);
+}
+.clock, .meta, #beatNumber, td {
+  font-variant-numeric: tabular-nums;
+}
+.clock strong {
+  font-family: ui-monospace, Consolas, monospace;
+  color: var(--dark);
+}
+footer.wrap {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+footer a {
+  color: var(--dark);
+  text-underline-offset: 3px;
+}
+
+#tourStart {margin-top:10px;color:var(--dark);font-weight:650;padding:6px 10px;border:1px solid var(--control);border-radius:8px}
+#tour[open] {
+  width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:3vh 6vw;
+  border:0;border-radius:0;display:flex;flex-direction:column;gap:2vh;overflow:auto;
+  background:radial-gradient(ellipse at top left,#192b5a,transparent 64%),#070d20;
+  color:#eff4ff;font-size:clamp(16px,1.5vw,26px);color-scheme:dark;
+}
+#tour .tourBar,.tourLabels {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#tour .tourBar {font-size:clamp(14px,1.25vw,21px);color:#b6c8ff}
+#tour button {padding:.65em 1em;background:#1c2748;border:1px solid #475b8f;color:#edf3ff;border-radius:10px;font-size:inherit}
+#tour button:hover {background:#334573}
+#tour #tourNext {background:linear-gradient(115deg,#97deff,#b3afff);color:#061028;font-weight:700}
+#tour progress {width:100%;height:5px;flex:none;accent-color:#a1cfff}
+#tourBody {width:100%;max-width:1560px;margin:auto;flex:none}
+#tourBody h2 {font-size:clamp(26px,3.3vw,64px);letter-spacing:-.03em;line-height:1.12;color:white;margin:1.7vh 0 3vh}
+#tourBody small {letter-spacing:.09em;color:#9ddfff;font-size:.78em}
+#tourBody svg {display:block;width:100%;height:auto;max-height:34vh;background:linear-gradient(#7aa4ff18 1px,transparent 1px),linear-gradient(90deg,#7aa4ff18 1px,transparent 1px),#0b1328;background-size:20px 20px;border-radius:12px}
+#tourBody p {font-size:1.16em;line-height:1.35;color:#dae4ff;margin:3vh 0 1vh}
+.tourLabels {margin:2vh 0;color:#c6d1f4}
+.tourLabels strong {margin-left:.4em;font-size:1.45em}
+.tourRow {margin:4vh 0;color:#ccdafb}
+.tourRow b {float:right;color:#fff}
+.tourRow>div {background:#263253;margin:1vh 0;border-radius:6px}
+.tourRow>div>div {height:3.4vh;border-radius:6px;background:#acb5ff}
+.tourRow+.tourRow>div>div {background:#8ddcff}
