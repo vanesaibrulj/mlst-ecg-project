@@ -1,10 +1,11 @@
 [![MLST 16 · ECG Arrhythmia Classification · MIT-BIH record 200](demo/pulse-cover.svg)](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/?theme=dark)
 
 <p align="center">
-<a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/?theme=dark"><img src="demo/pulse-lab.svg" width="211" alt="Open ECG Lab"></a>
-<a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/analyze.html"><img src="demo/pulse-upload.svg" width="229" alt="Analyze New ECG"></a>
-<a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/pulse.html"><img src="demo/pulse-slides.svg" width="130" alt="Pulse presentation"></a>
-<a href="report/MLST_Documentation.pdf"><img src="demo/pulse-study.svg" width="133" alt="Read the report"></a>
+<a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/?theme=dark"><img src="demo/pulse-lab.svg" width="180" alt="Open ECG Lab"></a>
+<a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/analyze.html"><img src="demo/pulse-upload.svg" width="195" alt="Analyze New ECG"></a>
+<a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/pulse.html"><img src="demo/pulse-slides.svg" width="110" alt="Pulse presentation"></a>
+<a href="report/MLST_Documentation.pdf"><img src="demo/pulse-study.svg" width="113" alt="Read the report"></a>
+<a href="report/MLST_Lab_Tour.mp4?raw=true"><img src="demo/pulse-tour.svg" width="159" alt="Watch demo · 54 seconds"></a>
 </p>
 
 <p align="center">
