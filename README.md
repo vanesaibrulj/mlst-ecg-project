@@ -1,57 +1,44 @@
-[![ECG Arrhythmia Classification · MIT-BIH record 200](demo/heartbeat.svg)](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site)
+[![MLST 16 · ECG Arrhythmia Classification · MIT-BIH record 200](demo/pulse-cover.svg)](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/?theme=dark)
 
 <p align="center">
-<a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/?theme=dark"><img src="demo/open.svg" width="330" alt="Launch the interactive ECG lab"></a><br>
-<strong>47,527 beats · 21 patients · 9 model variants</strong><br>
-ETF Sarajevo · MLST · Project 16<br>
-Vanesa Ibrulj · Lamija Imširović · Tajra Halilović<br><br>
-<a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/pulse.html"><img src="https://img.shields.io/badge/▶_PULSE-OPEN_INTERACTIVE_PRESENTATION-BDAAFF?style=for-the-badge&labelColor=251949" alt="Open Pulse presentation"></a>
+<a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/?theme=dark"><img src="demo/pulse-lab.svg" width="211" alt="Open ECG Lab"></a>
+<a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/analyze.html"><img src="demo/pulse-upload.svg" width="229" alt="Analyze New ECG"></a>
+<a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/pulse.html"><img src="demo/pulse-slides.svg" width="130" alt="Pulse presentation"></a>
+<a href="report/MLST_Documentation.pdf"><img src="demo/pulse-study.svg" width="133" alt="Read the report"></a>
 </p>
 
-[**Read the 31-page study**](report/MLST_Documentation.pdf) · [Watch the 54-second demo](report/MLST_Lab_Tour.mp4?raw=true) · [Compare models](#findings-on-unseen-patients) · [Run locally](#run-locally) · [Notebook guide](#notebook-guide)
+<p align="center">
+<strong>University of Sarajevo · Faculty of Electrical Engineering · DSAI</strong><br>
+MLST · Topic 16 · Vanesa Ibrulj · Lamija Imširović · Tajra Halilović
+</p>
 
-## Analyze New ECG
+[Research questions](#research-questions) · [54-second tour](report/MLST_Lab_Tour.mp4?raw=true) · [Implementation](#from-signal-to-code) · [Run locally](#run-locally) · [Notebooks](#notebook-guide) · [Team](#team)
 
-[**Open local analysis ↗**](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/analyze.html) · [Download the sample](demo/sample.csv?raw=true) · [Detector and classifier](demo/detect.js) · [Training and evaluation](demo/train_upload.py)
+## One forest, three scores
 
-Load the first minute of MIT-BIH record 200. The input contains **21,600 voltage samples and no labels**. The detector finds 87 peaks. The forest classifies 85 interior beats as 51 N, 2 S, 32 V and 0 F. These are predictions. Use **Next flagged beat** to inspect individual calls and **Export predictions** to save the table.
+**Can a model recognise an unusual heartbeat in a patient it has never seen?** We kept the Random Forest settings fixed and changed which beats it could see during training. Its macro F1 dropped from **0.903 to 0.484** when we held out entire recordings.
 
-| Comparison lab | Analyze New ECG |
-| --- | --- |
-| Uses annotated peak locations | Estimates locations from the waveform |
-| Reads nine saved prediction columns | Runs a separate 48-tree forest in the browser |
-| Compares predictions with human labels | Accepts an unlabelled recording and shows predictions only |
+![DS1 macro F1 for random beats, purged windows and whole recordings](demo/pulse-split.svg)
 
-Choose a one-column MLII CSV in millivolts at 360 Hz or select both files of a two-channel MIT-BIH format 212 recording (.hea and .dat). Use 10 seconds to 33 minutes. The browser cannot verify the lead or rate of a CSV. The analysis runs locally. Use de-identified research data only.
+Removing overlapping windows explains only part of the gap. Even with separate windows, the same person's rhythm and waveform can appear on both sides of a random split. A single recording supplied **327 of the 331** correctly identified fusion beats in the random experiment.
 
-**Performance on 21 records.** We matched 47,390 of 47,576 annotated peaks within 150 ms. The detector produced 99 unmatched peaks. The complete pipeline scored **0.419 macro F1** with missed and unmatched beats included. It identified only 3 of 387 fusion beats and 321 of 1,782 S beats. An unflagged trace cannot rule out an abnormality. See pages 30 and 31 for the evaluation protocol.
+[Split experiment](notebooks/04_split_comparison.ipynb) · [Overlap audit](notebooks/08_methodology_audit.ipynb) · [Recall by class](report/figures/rf_split_by_class.png) · [Forest analysis](report/report_sections_lamija.md)
 
-<details><summary><b>Run the upload tests or rebuild the standalone analyzer</b></summary>
+## Research questions
 
-From the repository root with Node 18+ and the project Python environment installed, run these commands.
+![Split, beat, models, errors and upload](demo/pulse-map.svg)
 
-```bash
-node demo/test_upload.cjs
-python demo/build_upload.py ../ecg-web
-```
+| Question | What we found | Evidence |
+| --- | --- | --- |
+| [01 · Does the split matter?](#one-forest-three-scores) | Macro F1 stayed at 0.842 after removing overlap but fell to 0.484 on held-out records. | [Audit](notebooks/08_methodology_audit.ipynb) |
+| [02 · Can we trace one decision?](#follow-one-heartbeat) | Beat 52 in record 200 went from N to V in the second SVM stage. | [Lab](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/?theme=dark) |
+| [03 · Which model led?](#findings-on-unseen-patients) | The S specialist led on 21 records. The context forest led without record 232. | [By record](s_specialist/by_record.csv) |
+| [04 · Which beats did we miss?](#which-beats-did-the-specialist-miss) | The specialist labelled 213 fusion beats as N. | [Predictions](s_specialist/predictions.csv) |
+| [05 · Can we start with voltage alone?](#analyze-new-ecg) | A separate browser model classified 85 beats in the sample minute. | [Sample CSV](demo/sample.csv?raw=true) |
 
-Open `../ecg-web/analyze.html` locally. To repeat training in a separate checkout, run `python demo/train_upload.py data/raw` with the 43 required MIT-BIH records. This regenerates the browser forest and sample. Run `node demo/test_upload.cjs data/raw` to check the reference sample against the binary recording. The fixed prediction counts test the shipped model and can change after retraining with different library versions.
+We retained **100,630 beats from 44 recordings** in the [MIT-BIH Arrhythmia Database](https://physionet.org/content/mitdb/1.0.0/). The lab groups beats into **N** (normal and related), **S** (supraventricular ectopic), **V** (ventricular ectopic) and **F** (fusion). A model that always predicts N gets 88.7% accuracy on the matched test set while missing every S, V and F beat. Macro F1 gives each class equal weight.
 
-</details>
-
-## 01　The question
-
-**Can we classify beats from an unseen patient?**
-
-An always-N classifier reaches **88.7% accuracy** and misses every S, V and F beat. We follow one beat through the classifier and then change who appears in the test set.
-
-MLST Project 16 studies **how well a classifier recognises heartbeats from an ECG recording it has never seen**. We compare a majority-class baseline, logistic regression, Random Forest, SVM and XGBoost on the [MIT-BIH Arrhythmia Database](https://physionet.org/content/mitdb/1.0.0/).
-
-A Random Forest with the same settings scored **0.903 macro F1** when we split individual beats randomly and **0.484** when we held out entire recordings. One record accounted for 327 of the 331 fusion beats recognised under the random split. The [Random Forest report](report/report_sections_lamija.md) explains why the split matters.
-
-![Recall by class under both validation protocols](report/figures/rf_split_by_class.png)
-
-## 02　Follow one heartbeat
+## Follow one heartbeat
 
 [**Open Pulse in your browser**](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/pulse.html) · [Open the dark ECG lab](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/?theme=dark) · [Meet the team](#team)
 
@@ -94,18 +81,20 @@ The public lab loads about 19 MB of signal and prediction data on first use. The
 <details>
 <summary><b>How do SVM and XGBoost settings affect validation?</b></summary>
 
-Both searches hold out entire DS1 recordings. The bars show mean macro F1 across four folds. Variation across folds matters when the leading scores are close.
+Both searches hold out entire DS1 recordings. The linked charts show mean macro F1 across four folds. Variation across folds matters when the leading scores are close.
 
 | [SVM](notebooks/06_svm.ipynb) | [XGBoost](notebooks/07_xgboost.ipynb) |
 | --- | --- |
-| ![SVM grouped validation](report/figures/svm_cv_comparison.png) | ![XGBoost grouped validation](report/figures/xgboost_cv_comparison.png) |
+| [SVM grouped validation](report/figures/svm_cv_comparison.png) | [XGBoost grouped validation](report/figures/xgboost_cv_comparison.png) |
 | RBF · C = 10 · balanced weights | 150 trees · depth 3 · inverse-frequency weights |
 
 </details>
 
 ## Findings on unseen patients
 
-![Macro F1 with and without record 232](report/record_effect.svg)
+![Original and two-stage models on the same patients](demo/pulse-models.svg)
+
+The largest change came from Random Forest. Its macro F1 rose by **0.142** while S recall stayed at 68.3%. The second stage preserves the first model’s S calls, so any change in its predictions comes from the other three classes.
 
 
 We compared all methods on 47,527 beats from 21 patients after excluding record 202. The [matched baselines](report/matched_baselines.csv) use the same patients as all nine model variants in the PDF. The two-stage forest keeps every original S prediction, including false alarms, while using recording context to choose among N, V and F.
@@ -127,11 +116,13 @@ We compared all methods on 47,527 beats from 21 patients after excluding record 
 
 Among the first eight variants, the two-stage forest had the highest observed macro F1. It found 1,216 of 1,781 supraventricular beats but produced 2,328 false S calls. The context forest made the fewest total errors among those eight. See [the original eight variants](s_preserving/comparison.csv) and [per-class results](s_preserving/by_class.csv).
 
-The [S specialist](s_specialist/README.md) adds a binary XGBoost classifier and a recording-level rhythm rule. Compared with the two-stage forest, S precision rose from **34.3% to 59.3%** and false S calls fell from 2,328 to 1,167. The gain in recall depends heavily on record 232. Across the other 20 records, S recall fell from 84.25% to 80.75%. The [per-record results](s_specialist/by_record.csv) show the trade-off. [Pages 13-15 of the report](report/MLST_ECG_Report.pdf#page=13) explain the thresholds and the role of the rhythm rule.
+The [S specialist](s_specialist/README.md) adds a binary XGBoost classifier and a recording-level rhythm rule. Compared with the two-stage forest, S precision rose from **34.3% to 59.3%** and false S calls fell from 2,328 to 1,167. The gain in recall depends heavily on record 232. Across the other 20 records, S recall fell from 84.25% to 80.75%. The [per-record results](s_specialist/by_record.csv) show the trade-off. [Pages 13-15 of the report](report/MLST_Documentation.pdf#page=13) explain the thresholds and the role of the rhythm rule.
 
 The project classifies previously annotated beats offline. Since earlier DS2 results motivated the follow-up models, the final comparison is exploratory. Confirming the ranking requires fresh patients. This is an educational prototype.
 
-## 03　Which beats did the specialist miss?
+## Which beats did the specialist miss?
+
+![Confusion matrix for the S specialist](demo/pulse-errors.svg)
 
 Each row contains one reference class. Follow a row across to see how the model labelled those beats. **Bold counts** mark correct classifications.
 
@@ -156,6 +147,8 @@ print(counts.div(counts.sum(axis=1), axis=0).round(3))
 
 ### What changes without record 232?
 
+![Macro F1 with and without record 232](demo/pulse-cohort.svg)
+
 Record 232 supplies **1,381 of the 1,781 S beats** in the matched test set. Removing it changes which model leads on macro F1.
 
 | Evaluation set | S hits, two-stage RF | S hits, specialist | Specialist S precision | Highest macro F1 |
@@ -167,7 +160,42 @@ On the remaining 20 records the specialist still improves macro F1 over the two-
 
 The [audit](demo/audit.py) draws 21 recordings with replacement 5,000 times (seed 42). Each pair of models sees the same draw. We sum the confusion matrices before calculating each score, so longer recordings contribute more beats. The central 95% of **specialist minus two-stage RF** differences spans **+0.012 to +0.119 macro F1** and **−18.2 to +34.6 percentage points of S recall**. The latter range includes declines and improvements. These exploratory intervals describe sampling variation across this small cohort. They cannot account for model choices informed by previous test results.
 
-## 04　From signal to code
+## Analyze New ECG
+
+[**Open local analysis ↗**](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/analyze.html) · [Download the sample](demo/sample.csv?raw=true) · [Detector and classifier](demo/detect.js) · [Training and evaluation](demo/train_upload.py)
+
+[![Voltage from record 200 and predicted counts for the first minute](demo/pulse-sample.svg)](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/analyze.html)
+
+Load the first minute of MIT-BIH record 200. The input contains **21,600 voltage samples and no labels**. The detector finds 87 peaks. The forest classifies 85 interior beats as 51 N, 2 S, 32 V and 0 F. These are predictions. Use **Next flagged beat** to inspect individual calls and **Export predictions** to save the table.
+
+| Comparison lab | Analyze New ECG |
+| --- | --- |
+| Uses annotated peak locations | Estimates locations from the waveform |
+| Reads nine saved prediction columns | Runs a separate 48-tree forest in the browser |
+| Compares predictions with human labels | Accepts an unlabelled recording and shows predictions only |
+
+Choose a one-column MLII CSV in millivolts at 360 Hz or select both files of a two-channel MIT-BIH format 212 recording (.hea and .dat). Use 10 seconds to 33 minutes. The browser cannot verify the lead or rate of a CSV. The analysis runs locally. Use de-identified research data only.
+
+### How well does automatic detection work?
+
+The lab starts with known peak locations. Here a missed peak can also cost us a classification, so the two macro F1 scores measure different tasks.
+
+We matched 47,390 of 47,576 annotated peaks within 150 ms. The detector produced 99 unmatched peaks. The complete pipeline scored **0.419 macro F1** with missed and unmatched beats included. It identified only 3 of 387 fusion beats and 321 of 1,782 S beats. An unflagged trace cannot rule out an abnormality. See pages 30 and 31 for the evaluation protocol.
+
+<details><summary><b>Run the upload tests or rebuild the standalone analyzer</b></summary>
+
+From the repository root with Node 18+ and the project Python environment installed, run these commands.
+
+```bash
+node demo/test_upload.cjs
+python demo/build_upload.py ../ecg-web
+```
+
+Open `../ecg-web/analyze.html` locally. To repeat training in a separate checkout, run `python demo/train_upload.py data/raw` with the 43 required MIT-BIH records. This regenerates the browser forest and sample. Run `node demo/test_upload.cjs data/raw` to check the reference sample against the binary recording. The fixed prediction counts test the shipped model and can change after retraining with different library versions.
+
+</details>
+
+## From signal to code
 
 | Feature | Construction | Reason |
 | --- | --- | --- |
@@ -179,7 +207,7 @@ The [audit](demo/audit.py) draws 21 recordings with replacement 5,000 times (see
 
 | How much signal overlaps? | How does the score change? |
 | --- | --- |
-| ![Overlapping DS1 windows](report/figures/methodology_overlap.png) | ![Three DS1 split protocols](report/figures/methodology_split_control.png) |
+| [Overlapping DS1 windows](report/figures/methodology_overlap.png) | [Three DS1 split protocols](report/figures/methodology_split_control.png) |
 
 Removing overlapping windows still leaves a macro F1 of 0.842 when the same patients appear in training and validation. The grouped score of 0.484 shows why patient identity matters even after the purge.
 
@@ -285,6 +313,8 @@ We retained 100,630 beats from 44 recordings. The four classes are **N** (normal
 See the [data and baseline report](report/report_sections_vanesa.md), [Random Forest analysis](report/report_sections_lamija.md), [misclassified beats](report/figures/rf_misclassified_beats.png) and [fusion beat analysis](report/figures/rf_fusion_folds.png). The project uses reference annotations and the interval to the next beat, so it evaluates offline classification for coursework.
 
 ## Team
+
+**ETF Sarajevo · Data Science and Artificial Intelligence · MLST 16**
 
 | Contributor | Project work | Start here |
 | --- | --- | --- |
