@@ -1,12 +1,16 @@
-[![ECG Arrhythmia Classification · 47,527 beats from 21 patients · MIT-BIH record 200](demo/heartbeat.svg)](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site)
+[![ECG Arrhythmia Classification · MIT-BIH record 200](demo/heartbeat.svg)](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site)
 
-[![Launch ECG lab](demo/open.svg)](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site)
+<p align="center">
+<a href="https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site"><img src="demo/open.svg" width="330" alt="Launch the interactive ECG lab"></a><br>
+<strong>47,527 beats · 21 patients · 9 model variants</strong><br>
+ETF Sarajevo · MLST · Project 16
+</p>
 
-**[Compare nine models](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site)** · [Open the six-model Explorer](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site/explorer.html) · [Jump to the code](#notebook-guide)
+[**Read the 29-page study**](report/MLST_Documentation.pdf) · [Watch the 54-second demo](report/MLST_Lab_Tour.mp4?raw=true) · [Compare models](#findings-on-unseen-patients) · [Run locally](#run-locally) · [Notebook guide](#notebook-guide)
 
-## How much does the patient split matter?
+## Can the model recognise a new patient?
 
-[**Read the 20-page project report**](report/MLST_ECG_Report.pdf) · [Watch the 50-second demo](demo/MLST_ECG_Demo.mp4) · [Find the source tables](report/README.md) · [Reproduce the project](docs/README.md)
+An always-N classifier reaches **88.7% accuracy** and misses every S, V and F beat. We follow one beat through the classifier and then change who appears in the test set.
 
 MLST Project 16 studies **how well a classifier recognises heartbeats from an ECG recording it has never seen**. We compare a majority-class baseline, logistic regression, Random Forest, SVM and XGBoost on the [MIT-BIH Arrhythmia Database](https://physionet.org/content/mitdb/1.0.0/).
 
@@ -18,13 +22,30 @@ A Random Forest with the same settings scored **0.903 macro F1** when we split i
 
 [![ECG Comparison showing beat 52 in record 200 and all nine predictions](demo/preview.jpg)](https://mlst-ecg-explorer.denis-halilo-0618.chatgpt.site)
 
+Choose **Presentation mode** for a six-step tour with arrow keys or automatic playback. For a hands-on comparison, try these steps.
+
 1. Start on **record 200, beat 52**. The reference is V. Original SVM predicts N. Select the two-stage SVM prediction to see where the models disagree.
 2. Choose **Next error** or press **E**. Compare the waveform, reference label and both RR intervals.
 3. Select **Random Forest · S specialist**, then **Performance → Without 232**. Compare S recall and precision with **All 21 records**. Select a non-zero confusion matrix cell to inspect an example. Export CSV uses the current evaluation set in Performance.
 
 The public lab loads about 19 MB of signal and prediction data on first use. The browser displays saved decisions. It runs no model training and requires no account. The [offline version](#two-stage-comparison) works without a network connection once built.
 
+<details>
+<summary><b>How do SVM and XGBoost settings affect validation?</b></summary>
+
+Both searches hold out entire DS1 recordings. The bars show mean macro F1 across four folds. Variation across folds matters when the leading scores are close.
+
+| [SVM](notebooks/06_svm.ipynb) | [XGBoost](notebooks/07_xgboost.ipynb) |
+| --- | --- |
+| ![SVM grouped validation](report/figures/svm_cv_comparison.png) | ![XGBoost grouped validation](report/figures/xgboost_cv_comparison.png) |
+| RBF · C = 10 · balanced weights | 150 trees · depth 3 · inverse-frequency weights |
+
+</details>
+
 ## Findings on unseen patients
+
+![Macro F1 with and without record 232](report/record_effect.svg)
+
 
 We compared all methods on 47,527 beats from 21 patients after excluding record 202. The [matched baselines](report/matched_baselines.csv) use the same patients as all nine model variants in the PDF. The two-stage forest keeps every original S prediction, including false alarms, while using recording context to choose among N, V and F.
 
@@ -32,6 +53,7 @@ We compared all methods on 47,527 beats from 21 patients after excluding record 
 |---|---:|---:|---:|---:|
 | Always N | 88.7% | 0.235 | 0.0% | 0.0% |
 | Logistic regression | 92.2% | 0.495 | 2.4% | 64.7% |
+| Logistic regression, balanced | 67.6% | 0.397 | 25.9% | 67.4% |
 | Original SVM | 78.1% | 0.492 | 62.8% | 89.8% |
 | Two-stage SVM | 92.5% | 0.626 | 62.8% | 95.2% |
 | Original XGBoost | 81.6% | 0.516 | 45.1% | 89.9% |
