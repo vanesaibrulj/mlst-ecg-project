@@ -1,0 +1,129 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Analyze New ECG · ECG Lab</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at 85% 0%,#282347,transparent 55%),#0b1021;color:#f5f3ff;font:16px/1.55 system-ui;margin:0;min-height:100vh}
+main{width:min(1160px,92%);margin:auto;padding:30px 0}nav,.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}nav{justify-content:space-between;color:#bcb5f8;letter-spacing:.13em;font:bold 13px monospace}
+h1{font-size:clamp(33px,5vw,58px);letter-spacing:-.05em;line-height:1.08;margin:36px 0 12px}h2{font-size:20px;margin:0}p,small{color:#bac3dc}p{margin:8px 0 20px}a{color:#c8baff}button,.action,select{cursor:pointer;font:600 15px system-ui;border:1px solid #474669;padding:12px 18px;border-radius:11px;color:white;background:#262944;text-decoration:none}button:hover,.action:hover{border-color:#e0d6ff}button:disabled{opacity:.45;cursor:default}.primary{background:linear-gradient(120deg,#c9aeff,#95dfff);color:#131630}section{background:#141b33;border:1px solid #303958;border-radius:20px;padding:clamp(14px,2vw,26px);margin-top:18px}
+#status{color:#b3e9ff;margin-top:12px}#metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:10px}#metrics div{padding:14px;background:#10162b;border-radius:12px}strong{display:block;font-size:26px}canvas{width:100%;height:286px;display:block;border-radius:12px;background:#0b1227;margin-top:16px;cursor:crosshair}input[type=range]{width:100%;accent-color:#bca7ff;margin:16px 0}#focus{margin:15px 0;color:#dbe4ff;font:15px monospace}footer{padding:24px 0;color:#acb5d3;font-size:14px}summary{cursor:pointer}details{margin-top:15px}#clear{margin-left:auto}
+</style>
+<main>
+<nav><a href="./?theme=dark">← ECG LAB</a><span>MLST 16　 /　 LOCAL ANALYSIS</span></nav>
+<h1>Analyze New ECG</h1>
+<p>Find beats in an MLII recording and review the model’s predictions. Files stay in this tab.</p>
+<section>
+<div class="row"><button class="primary" id="load">Choose ECG files</button><input id="files" hidden multiple type="file" accept=".csv,.dat,.hea"><button id="sample">▶ Load sample ECG</button><button id="save">Download sample CSV</button><button id="clear">Clear</button></div>
+<details><summary>Input requirements　·　360 Hz　/　MLII　/　10 s to 33 min</summary>
+<p>Use a single column of millivolts in a CSV, optionally headed MLII. Select both files together for a two-channel MIT-BIH format 212 recording (.hea and .dat). No annotation file is needed. CSV sampling rate and lead cannot be verified automatically. Other leads, photos, PDFs and smartwatch traces are unsupported.</p></details>
+<div id="status" role="status">Try one minute of MIT-BIH record 200. No labels are supplied to the detector.</div>
+</section>
+<section id="results" hidden>
+<div id="metrics"></div>
+<p>N · Normal and related　 S · Supraventricular　 V · Ventricular　 F · Fusion</p>
+<div class="row"><h2>Beat review</h2><select id="filter" aria-label="Review class"><option value="SVF">All flagged</option><option>S</option><option>V</option><option>F</option><option value="NSVF">All beats</option></select><button id="prev">← Previous</button><button id="nextFlag" class="primary">Next flagged beat →</button><button id="export">Export predictions</button></div>
+<canvas id="chart" aria-label="MLII voltage in millivolts over time in seconds. Click near a beat to inspect it."></canvas>
+<input type="range" id="time" aria-label="Window start" min="0" step="1" value="0">
+<div id="focus" aria-live="polite"></div>
+<small>Markers are predictions. The first and last peaks lack a neighbouring interval and receive no label. Display amplitude adjusts to the visible signal.</small>
+</section>
+<footer>Educational prototype only. Incorrect and missed beats are possible. This separate 48-tree forest uses automatically detected peaks. The comparison dashboard uses annotated peaks and different models. No diagnosis or clinical monitoring.<br>Sample and training data · Moody &amp; Mark, <a href="https://physionet.org/content/mitdb/1.0.0/">MIT-BIH 1.0.0</a> · PhysioNet · <a href="https://opendatacommons.org/licenses/by/1-0/">ODC-By 1.0</a></footer>
+</main>
+<script>
+/* DETECTOR */
+const forest=/* FOREST */, sampleText=/* SAMPLE */;
+const el=id=>document.getElementById(id),canvas=el('chart'),ctx=canvas.getContext('2d');
+const colors={N:'#b0bffa',S:'#ffcd73',V:'#e7a8ff',F:'#7eeaff'};
+let signal,beats=[],selected=-1,run=0;
+function reset(){
+  run++; signal=null;beats=[];selected=-1;
+  el('files').value='';el('time').value=0;el('filter').selectedIndex=0;
+  el('results').hidden=true;el('status').textContent='Ready for a recording.';
+  for(const id of ['focus','metrics'])el(id).replaceChildren();
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+}
+function analyze(x,title){
+  validateSignal(x);
+  const peaks=detect(x);
+  beats=features(x,peaks).map(({p,f})=>({p,label:predict(f,forest),rr:f[0]}));
+  if(!beats.length)throw Error('Too few usable peaks. Check the recording, lead and sample rate.');
+  signal=x;
+  el('results').hidden=false;
+  el('status').textContent=title+'  ·  '+(x.length/360).toFixed(1)+' seconds  ·  '+peaks.length+' peaks detected  ·  '+beats.length+' classified';
+  for(const k of ['Flagged','N','S','V','F']){
+    const div=document.createElement('div'),num=document.createElement('strong');
+    num.textContent=beats.filter(b=>k==='Flagged'?b.label!=='N':b.label===k).length;
+    num.style.color=colors[k]||'#fff';div.append(k,num);el('metrics').append(div);
+  }
+  el('time').max=x.length-(canvas.clientWidth<600?1440:3600);
+  jump(1);
+  if(selected<0)draw();
+}
+function jump(direction){
+  for(let n=1;n<=beats.length;n++){
+    const i=(selected+n*direction+beats.length)%beats.length;
+    if(el('filter').value.includes(beats[i].label)){choose(i);return}
+  }
+  el('focus').textContent='No predictions for this filter.';
+}
+function choose(i){
+  selected=i;el('time').value=beats[i].p-(canvas.clientWidth<600?720:1800);draw();
+}
+function draw(){
+  if(!signal)return;
+  const w=canvas.clientWidth,h=canvas.clientHeight,d=devicePixelRatio||1;
+  canvas.width=w*d;canvas.height=h*d;ctx.scale(d,d);
+  const len=w<600?1440:3600;el("time").max=signal.length-len;const start=+el("time").value;
+  const view=signal.subarray(start,start+len),low=Math.min(...view),high=Math.max(...view);
+  const X=i=>i*w/len,Y=v=>h-35-(v-low)*(h-95)/Math.max(.01,high-low);
+  ctx.font='12px monospace';ctx.fillStyle='#aebbe0';
+  for(let i=0;i<len;i+=72){
+    ctx.fillStyle=i%360?'#19233e':'#303b5b';ctx.fillRect(X(i),0,1,h);
+    if(i%360===0){ctx.fillStyle='#aebbe0';ctx.fillText(((start+i)/360).toFixed(1)+'s',X(i)+3,h-9)}
+  }
+  for(let y=60;y<h-30;y+=30){ctx.fillStyle='#19233e';ctx.fillRect(0,y,w,1)}
+  ctx.strokeStyle='#d1e6ff';ctx.lineWidth=1.5;ctx.beginPath();
+  view.forEach((v,i)=>ctx.lineTo(X(i),Y(v)));ctx.stroke();
+  ctx.textAlign='center';ctx.font='bold 14px system-ui';
+  beats.forEach(({p,label},i)=>{
+    if(p<start||p>=start+len)return;
+    const x=X(p-start);ctx.fillStyle=colors[label];
+    ctx.globalAlpha=i===selected?.24:.1;ctx.fillRect(x-10,0,20,h-26);
+    ctx.globalAlpha=1;ctx.fillText(label,x,25);
+    ctx.beginPath();ctx.arc(x,Y(signal[p]),i===selected?5:3,0,Math.PI*2);ctx.fill();
+  });
+  const b=beats[selected];
+  el('focus').textContent=(b?'Beat '+(selected+1)+'  ·  '+(b.p/360).toFixed(3)+' s  ·  Predicted '+b.label+'  ·  Previous RR '+Math.round(1000*b.rr)+' ms':'Click a beat to inspect it')+'  ·  '+low.toFixed(2)+' to '+high.toFixed(2)+' mV';
+}
+function download(text,name){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+el('load').onclick=()=>el('files').click();
+el('clear').onclick=reset;
+el('files').onchange=async e=>{
+  const files=[...e.target.files];if(!files.length)return;
+  reset();const id=run;
+  try{
+    if(files.length>2||files.some(f=>f.size>12000000))throw Error('Choose one CSV or a small .hea and .dat pair.');
+    let x;
+    if(files.length===1&&/\.csv$/i.test(files[0].name))x=csvSignal(await files[0].text());
+    else{
+      const h=files.find(f=>/\.hea$/i.test(f.name)),d=files.find(f=>/\.dat$/i.test(f.name));
+      if(!h||!d||h.size>64000)throw Error('Select one CSV or both .hea and .dat files together.');
+      x=wfdbSignal(await h.text(),new Uint8Array(await d.arrayBuffer()),d.name);
+    }
+    if(id===run)analyze(x,'Local recording');
+  }catch(error){if(id===run)el('status').textContent=error.message}
+};
+el('sample').onclick=()=>{reset();analyze(csvSignal(sampleText),'MIT-BIH 200')};
+el('save').onclick=()=>download(sampleText,'MLII_200_360Hz.csv');
+el('export').onclick=()=>download('beat,sample,time_seconds,prediction,previous_rr_ms\n'+beats.map((b,i)=>[i+1,b.p,(b.p/360).toFixed(4),b.label,Math.round(1000*b.rr)].join(',')).join('\n'),'ECG_predictions.csv');
+el('time').oninput=()=>{selected=-1;draw()};
+el('prev').onclick=()=>jump(-1);
+el('nextFlag').onclick=()=>jump(1);
+el('filter').onchange=()=>{selected=-1;draw();jump(1)};
+canvas.onclick=e=>{
+  const p=+el('time').value+e.offsetX*(canvas.clientWidth<600?1440:3600)/canvas.clientWidth;
+  choose(beats.reduce((idx,b,i)=>Math.abs(b.p-p)<Math.abs(beats[idx].p-p)?i:idx,0));
+};
+window.onresize=draw;
+</script></html>

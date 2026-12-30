@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from build_upload import render_upload, link_upload
 from audit import FILES, MODELS, read_predictions
 from build_viewer import CLASSES, FS, HERE, ROOT, read_record
 
@@ -35,11 +36,13 @@ def build(raw, out):
     asset = "signals-" + hashlib.sha256(data.encode()).hexdigest()[:12] + ".js"
     out.mkdir(parents=True, exist_ok=True)
     (out / asset).write_text(data, encoding="utf8")
+    (out / "analyze.html").write_text(render_upload(), encoding="utf8")
+    (out / "pulse.html").write_bytes((HERE / "pulse.html").read_bytes())
     for page, name, link in [
         ("index.html", "comparison", '<a href="./explorer.html">Open ECG Explorer ↗</a>'),
         ("explorer.html", "viewer", '<a href="./">Compare all nine models ↗</a>'),
     ]:
-        (out / page).write_text(render(name, link, asset), encoding="utf8")
+        (out / page).write_text(link_upload(render(name, link, asset)), encoding="utf8")
     print(f"Verified {len(records)} records and {len(frame):,} beats. Built {out}")
 
 
